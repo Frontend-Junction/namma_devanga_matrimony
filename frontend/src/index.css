@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #601c36;
+  --color-primary-dark: #451126;
+  --color-primary-light: #f5e9ee;
+
+  --color-accent: #d6ab64;
+  --color-cream: #f8f5ef;
+  --color-surface: #ffffff;
+
+  --color-text-main: #252525;
+  --color-text-muted: #757575;
+  --color-border-light: #e5dfd6;
+
+  --font-sans: "Segoe UI", Arial, sans-serif;
+
+  --breakpoint-nav: 75rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 80px;
+  }
+
+  body {
+    @apply bg-cream text-text-main font-sans antialiased;
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    @apply outline-2 outline-offset-4 outline-primary;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@layer components {
+  .hero-background {
+    background-color: var(--color-primary-dark);
+
+    background-image:
+      repeating-linear-gradient(
+        45deg,
+        transparent 0px,
+        transparent 23px,
+        rgba(255, 255, 255, 0.035) 23px,
+        rgba(255, 255, 255, 0.035) 24px
+      ),
+      repeating-linear-gradient(
+        -45deg,
+        transparent 0px,
+        transparent 23px,
+        rgba(255, 255, 255, 0.035) 23px,
+        rgba(255, 255, 255, 0.035) 24px
+      ),
+      radial-gradient(
+        ellipse at top right,
+        rgba(214, 171, 100, 0.13),
+        transparent 50%
+      ),
+      linear-gradient(
+        135deg,
+        var(--color-primary-dark) 0%,
+        var(--color-primary) 50%,
+        var(--color-primary-dark) 100%
+      );
+  }
+}
+
+:root {
+  --navbar-offset: 90px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+section[id] {
+  scroll-margin-top: var(--navbar-offset);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --navbar-offset: 80px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
