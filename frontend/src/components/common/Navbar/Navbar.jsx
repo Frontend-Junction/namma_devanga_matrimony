@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
-import { HeartHandshake, UserRound, Menu, X } from "lucide-react";
+import { HeartHandshake, UserRound, Menu, X, ArrowLeft } from "lucide-react";
 
 import { useAppDispatch, useAppSelector } from "../../../hooks/useRedux";
 
@@ -26,6 +26,7 @@ const Navbar = () => {
   const dispatch = useAppDispatch();
 
   const navigate = useNavigate();
+
   const location = useLocation();
 
   const activeSection = useAppSelector(selectActiveSection);
@@ -34,8 +35,10 @@ const Navbar = () => {
 
   const isHomePage = location.pathname === ROUTES.HOME;
 
+  const isLoginPage = location.pathname === ROUTES.LOGIN;
+
   // ==========================================
-  // Handle navigation with URL hash
+  // Handle hash-based section navigation
   // ==========================================
 
   const handleNavigation = (sectionId) => {
@@ -45,16 +48,16 @@ const Navbar = () => {
 
     const hash = `#${encodeURIComponent(sectionId)}`;
 
-    // If already on the requested section,
-    // allow scrolling to its beginning.
+    // Scroll again if already on the same hash.
 
     if (isHomePage && window.location.hash === hash) {
       scrollToSection(sectionId);
+
       return;
     }
 
-    // Let useActiveSection handle scrolling
-    // whenever the URL hash changes.
+    // useActiveSection handles scrolling
+    // when the URL hash changes.
 
     navigate(
       {
@@ -69,7 +72,7 @@ const Navbar = () => {
   };
 
   // ==========================================
-  // Close mobile menu when route changes
+  // Close mobile menu on route changes
   // ==========================================
 
   useEffect(() => {
@@ -131,14 +134,17 @@ const Navbar = () => {
         "
       >
         {/* =====================================
-            Brand and Logo
+            Existing Brand and Logo
             ===================================== */}
 
         <button
           type="button"
           onClick={() => handleNavigation(SECTIONS.HOME)}
           aria-label="Namma Devanga Matrimony Home"
-          className="flex min-w-0 items-center gap-3 text-left"
+          className="
+            flex min-w-0
+            items-center gap-3 text-left
+          "
         >
           <div
             className="
@@ -175,156 +181,195 @@ const Navbar = () => {
         </button>
 
         {/* =====================================
-            Desktop Navigation
+            Login page - Back to Home
             ===================================== */}
 
-        <nav
-          aria-label="Main navigation"
-          className="
-            hidden shrink-0 items-center
-            gap-7 nav:flex 2xl:gap-10
-          "
-        >
-          {NAVIGATION_LINKS.map((item) => {
-            const isActive = isHomePage && activeSection === item.id;
-
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavigation(item.id)}
-                aria-current={isActive ? "location" : undefined}
-                className={`
-                  relative whitespace-nowrap py-2
-                  text-base font-semibold
-                  transition-colors
-                  hover:text-primary
-                  ${isActive ? "text-primary" : "text-text-main"}
-                `}
-              >
-                {item.label}
-
-                <span
-                  aria-hidden="true"
-                  className={`
-                    absolute bottom-0 left-0
-                    h-0.5 w-full rounded-full
-                    bg-primary transition-opacity duration-75
-                    ${isActive ? "opacity-100" : "opacity-0"}
-                  `}
-                />
-              </button>
-            );
-          })}
-
-          {/* Member Login */}
-
-          <NavLink
-            to={ROUTES.LOGIN}
+        {isLoginPage ? (
+          <button
+            type="button"
+            onClick={() => handleNavigation(SECTIONS.HOME)}
+            aria-label="Back to Home"
             className="
-              inline-flex items-center
-              justify-center gap-2
+              inline-flex shrink-0
+              items-center justify-center gap-2
               whitespace-nowrap rounded-full
-              bg-primary px-6 py-3
-              text-sm font-semibold text-white
+              border border-primary
+              px-3 py-2.5
+              text-sm font-semibold text-primary
               transition-colors
-              hover:bg-primary-dark
+              hover:bg-primary
+              hover:text-white
+              focus-visible:outline-accent
+              sm:px-5 sm:py-3
             "
           >
-            <UserRound size={18} aria-hidden="true" />
-            Member Login
-          </NavLink>
-        </nav>
+            <ArrowLeft size={18} aria-hidden="true" />
 
-        {/* =====================================
-            Mobile Menu Toggle
-            ===================================== */}
+            <span className="hidden sm:inline">Back to Home</span>
 
-        <button
-          type="button"
-          onClick={() => dispatch(toggleMobileMenu())}
-          aria-label={
-            isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
-          }
-          aria-expanded={isMobileMenuOpen}
-          aria-controls="mobile-navigation"
-          className="
-            flex size-10 shrink-0
-            items-center justify-center
-            rounded-lg border border-border-light
-            text-primary hover:bg-primary-light
-            nav:hidden
-          "
-        >
-          {isMobileMenuOpen ? (
-            <X size={25} aria-hidden="true" />
-          ) : (
-            <Menu size={25} aria-hidden="true" />
-          )}
-        </button>
+            <span className="sm:hidden">Home</span>
+          </button>
+        ) : (
+          <>
+            {/* ================================
+                Existing Desktop Navigation
+                ================================ */}
+
+            <nav
+              aria-label="Main navigation"
+              className="
+                hidden shrink-0 items-center
+                gap-7 nav:flex 2xl:gap-10
+              "
+            >
+              {NAVIGATION_LINKS.map((item) => {
+                const isActive = isHomePage && activeSection === item.id;
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavigation(item.id)}
+                    aria-current={isActive ? "location" : undefined}
+                    className={`
+                      relative whitespace-nowrap py-2
+                      text-base font-semibold
+                      transition-colors
+                      hover:text-primary
+                      ${isActive ? "text-primary" : "text-text-main"}
+                    `}
+                  >
+                    {item.label}
+
+                    <span
+                      aria-hidden="true"
+                      className={`
+                        absolute bottom-0 left-0
+                        h-0.5 w-full rounded-full
+                        bg-primary
+                        transition-opacity duration-75
+                        ${isActive ? "opacity-100" : "opacity-0"}
+                      `}
+                    />
+                  </button>
+                );
+              })}
+
+              {/* Member Login */}
+
+              <NavLink
+                to={ROUTES.LOGIN}
+                className="
+                  inline-flex items-center
+                  justify-center gap-2
+                  whitespace-nowrap rounded-full
+                  bg-primary px-6 py-3
+                  text-sm font-semibold text-white
+                  transition-colors
+                  hover:bg-primary-dark
+                "
+              >
+                <UserRound size={18} aria-hidden="true" />
+                Member Login
+              </NavLink>
+            </nav>
+
+            {/* ================================
+                Existing Mobile Menu Toggle
+                ================================ */}
+
+            <button
+              type="button"
+              onClick={() => dispatch(toggleMobileMenu())}
+              aria-label={
+                isMobileMenuOpen
+                  ? "Close navigation menu"
+                  : "Open navigation menu"
+              }
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-navigation"
+              className="
+                flex size-10 shrink-0
+                items-center justify-center
+                rounded-lg border border-border-light
+                text-primary hover:bg-primary-light
+                nav:hidden
+              "
+            >
+              {isMobileMenuOpen ? (
+                <X size={25} aria-hidden="true" />
+              ) : (
+                <Menu size={25} aria-hidden="true" />
+              )}
+            </button>
+          </>
+        )}
       </div>
 
       {/* =====================================
-          Mobile Navigation
+          Existing Mobile Navigation
+          Hidden on login page
           ===================================== */}
 
-      <nav
-        id="mobile-navigation"
-        aria-label="Mobile navigation"
-        hidden={!isMobileMenuOpen}
-        className="
-          absolute inset-x-0 top-full
-          max-h-[calc(100dvh-80px)]
-          overflow-y-auto
-          border-t border-border-light
-          bg-white px-4 py-4 shadow-lg
-          nav:hidden
-        "
-      >
-        <div className="flex flex-col gap-2">
-          {NAVIGATION_LINKS.map((item) => {
-            const isActive = isHomePage && activeSection === item.id;
+      {!isLoginPage && (
+        <nav
+          id="mobile-navigation"
+          aria-label="Mobile navigation"
+          hidden={!isMobileMenuOpen}
+          className="
+            absolute inset-x-0 top-full
+            max-h-[calc(100dvh-80px)]
+            overflow-y-auto
+            border-t border-border-light
+            bg-white px-4 py-4 shadow-lg
+            nav:hidden
+          "
+        >
+          <div className="flex flex-col gap-2">
+            {NAVIGATION_LINKS.map((item) => {
+              const isActive = isHomePage && activeSection === item.id;
 
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavigation(item.id)}
-                aria-current={isActive ? "location" : undefined}
-                className={`
-                  rounded-lg px-4 py-3
-                  text-left font-medium
-                  transition-colors
-                  hover:bg-primary-light
-                  hover:text-primary
-                  ${
-                    isActive
-                      ? "bg-primary-light text-primary"
-                      : "text-text-main"
-                  }
-                `}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavigation(item.id)}
+                  aria-current={isActive ? "location" : undefined}
+                  className={`
+                    rounded-lg px-4 py-3
+                    text-left font-medium
+                    transition-colors
+                    hover:bg-primary-light
+                    hover:text-primary
+                    ${
+                      isActive
+                        ? "bg-primary-light text-primary"
+                        : "text-text-main"
+                    }
+                  `}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
 
-          <NavLink
-            to={ROUTES.LOGIN}
-            onClick={() => dispatch(closeMobileMenu())}
-            className="
-              mt-2 flex items-center
-              justify-center gap-2
-              rounded-full bg-primary
-              px-5 py-3 font-semibold
-              text-white hover:bg-primary-dark
-            "
-          >
-            <UserRound size={18} aria-hidden="true" />
-            Member Login
-          </NavLink>
-        </div>
-      </nav>
+            <NavLink
+              to={ROUTES.LOGIN}
+              onClick={() => dispatch(closeMobileMenu())}
+              className="
+                mt-2 flex items-center
+                justify-center gap-2
+                rounded-full bg-primary
+                px-5 py-3 font-semibold
+                text-white hover:bg-primary-dark
+              "
+            >
+              <UserRound size={18} aria-hidden="true" />
+              Member Login
+            </NavLink>
+          </div>
+        </nav>
+      )}
     </header>
   );
 };

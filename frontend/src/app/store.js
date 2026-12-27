@@ -8,6 +8,7 @@ import {
   saveBiodataDraft,
 } from "../features/biodata/biodataDraft";
 
+import authReducer from "../features/auth/authSlice";
 // Load previously saved biodata
 
 const savedBiodata = loadBiodataDraft();
@@ -16,6 +17,7 @@ export const store = configureStore({
   reducer: {
     ui: uiReducer,
     biodata: biodataReducer,
+    auth: authReducer,
   },
 
   preloadedState: savedBiodata

@@ -92,7 +92,7 @@ function SelectWithOther({
   }
 
   return (
-    <div className={`min-w-0 space-y-2 ${wide ? "sm:col-span-2" : ""}`}>
+    <div className={`min-w-0 space-y-1.5 ${wide ? "sm:col-span-2" : ""}`}>
       <label
         htmlFor={`biodata-${name}`}
         className="block text-sm font-semibold text-primary"
@@ -131,9 +131,7 @@ function SelectWithOther({
       {error && (
         <p
           id={`biodata-${name}-error`}
-          className="
-            text-xs font-medium text-red-700
-          "
+          className="text-xs font-medium text-red-700"
         >
           {error}
         </p>
@@ -183,7 +181,9 @@ function LanguagesDropdown() {
   }
 
   return (
-    <div className="space-y-2 sm:col-span-2">
+    // Keep the dropdown within one grid column.
+
+    <div className="min-w-0 space-y-1.5">
       <label
         htmlFor="biodata-languages"
         className="block text-sm font-semibold text-primary"
@@ -217,22 +217,25 @@ function LanguagesDropdown() {
             <span
               key={language}
               className="
-                inline-flex items-center gap-1
+                inline-flex min-w-0 max-w-full
+                items-center gap-1
                 rounded-full bg-primary
                 px-3 py-1.5 text-xs
                 font-semibold text-white
               "
             >
-              {language === OTHER
-                ? values.languagesOther?.trim() || OTHER
-                : language}
+              <span className="min-w-0 wrap-break-word">
+                {language === OTHER
+                  ? values.languagesOther?.trim() || OTHER
+                  : language}
+              </span>
 
               <button
                 type="button"
                 onClick={() => removeLanguage(language)}
                 aria-label={`Remove ${language}`}
                 className="
-                  inline-flex size-5
+                  inline-flex size-5 shrink-0
                   items-center justify-center
                   rounded-full hover:bg-white/20
                   focus-visible:outline-accent
@@ -273,7 +276,7 @@ function BirthTimeField({ unknownTime }) {
   const error = errors.timeOfBirth;
 
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1.5">
       <label
         htmlFor="biodata-timeOfBirth"
         className="block text-sm font-semibold text-primary"
@@ -423,32 +426,27 @@ export default function PersonalDetails() {
             otherLabel="Specify height (ft/in or cm)"
           />
 
-          {/* Weight and unit */}
+          {/* Weight and Unit use equal-width
+              columns from the parent FormGrid. */}
 
-          <div
-            className="
-              grid grid-cols-1 items-start gap-3
-              sm:grid-cols-[1.5fr_1fr]
-              sm:col-span-2
-            "
-          >
-            <Field
-              name="weight"
-              label="Weight (optional)"
-              type="number"
-              min="0.1"
-              step="0.1"
-              placeholder="Enter weight"
-            />
+          <Field
+            name="weight"
+            label="Weight (optional)"
+            type="number"
+            min="0.1"
+            step="0.1"
+            placeholder="Enter weight"
+          />
 
-            <SelectWithOther
-              name="weightUnit"
-              label="Unit"
-              required={values.weight !== ""}
-              options={["kg", "lb"]}
-              otherLabel="Specify unit"
-            />
-          </div>
+          <SelectWithOther
+            name="weightUnit"
+            label="Unit"
+            required={values.weight !== ""}
+            options={["kg", "lb"]}
+            otherLabel="Specify unit"
+          />
+
+          {/* Physical status occupies full width */}
 
           <Choices
             name="physicalStatus"
@@ -457,6 +455,9 @@ export default function PersonalDetails() {
             options={PHYSICAL_STATUSES}
             wide
           />
+
+          {/* Mother tongue and Languages known
+              share the same equal-width row. */}
 
           <SelectWithOther
             name="motherTongue"

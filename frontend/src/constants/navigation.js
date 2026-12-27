@@ -1,7 +1,15 @@
+// Application Routes
+
 export const ROUTES = {
+  // Public Routes
   HOME: "/",
   LOGIN: "/login",
+
+  // Protected Member Routes
+  DASHBOARD: "/dashboard",
 };
+
+// Home Page Section IDs
 
 export const SECTIONS = {
   HOME: "home",
@@ -9,6 +17,8 @@ export const SECTIONS = {
   ABOUT: "about",
   CONTACT: "contact",
 };
+
+// Public Navbar Navigation Links
 
 export const NAVIGATION_LINKS = [
   {

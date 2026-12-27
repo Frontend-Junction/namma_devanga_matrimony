@@ -2,43 +2,41 @@ import { lazy } from "react";
 import { Routes, Route } from "react-router-dom";
 
 import PublicLayout from "../layouts/PublicLayout";
+
+import RequireAuth from "./RequireAuth";
+
 import { ROUTES } from "../constants/navigation";
 
-const Home = lazy(() =>
-  import("../pages/Home/Home")
-);
+// Public Pages
 
-const MemberLogin = lazy(() =>
-  import("../pages/Login/MemberLogin")
-);
+const Home = lazy(() => import("../pages/Home/Home"));
 
-const NotFound = lazy(() =>
-  import("../pages/NotFound/NotFound")
-);
+const Login = lazy(() => import("../pages/Login/Login"));
+
+const NotFound = lazy(() => import("../pages/NotFound/NotFound"));
+
+// Authenticated Member Pages
+
+const Dashboard = lazy(() => import("../pages/Dashboard/Dashboard"));
 
 const AppRoutes = () => {
   return (
     <Routes>
+      {/* Public Routes */}
 
       <Route element={<PublicLayout />}>
+        <Route index element={<Home />} />
 
-        <Route
-          index
-          element={<Home />}
-        />
+        <Route path={ROUTES.LOGIN} element={<Login />} />
 
-        <Route
-          path={ROUTES.LOGIN}
-          element={<MemberLogin />}
-        />
-
-        <Route
-          path="*"
-          element={<NotFound />}
-        />
-
+        <Route path="*" element={<NotFound />} />
       </Route>
 
+      {/* Protected Member Routes */}
+
+      <Route element={<RequireAuth />}>
+        <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
+      </Route>
     </Routes>
   );
 };
