@@ -21,7 +21,7 @@ import { INDIA_STATES, getDistrictOptions } from "../indiaDistricts.js";
 import { getAdultDateLimit } from "../biodataValidation.js";
 
 import { useBiodataForm } from "../formContext.js";
-
+import ContactVerificationField from "./ContactVerificationField";
 // ==========================================
 // Local constants
 // ==========================================
@@ -585,10 +585,9 @@ export default function PersonalDetails() {
             autoComplete="address-level2"
           />
 
-          <Field
+          <ContactVerificationField
             name="mobile"
             label="Mobile / WhatsApp (+91)"
-            required
             type="tel"
             inputMode="numeric"
             autoComplete="tel-national"
@@ -596,10 +595,9 @@ export default function PersonalDetails() {
             placeholder="10-digit mobile number"
           />
 
-          <Field
+          <ContactVerificationField
             name="email"
             label="Email address"
-            required
             type="email"
             autoComplete="email"
             maxLength={254}
