@@ -1,0 +1,30 @@
+{
+  "name": "namma-devanga-matrimony-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "REST API for Namma Devanga Matrimony",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "nodemon --watch src --ext js,json --signal SIGTERM src/server.js",
+    "start": "node src/server.js",
+    "db:check": "node --input-type=module -e \"import { checkDatabaseConnection, closeDatabase } from './src/config/database.js'; try { console.log('Database connected:', await checkDatabaseConnection()); } catch (error) { console.error('Database check failed:', error.message); process.exitCode = 1; } finally { await closeDatabase(); }\""
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.0.0",
+    "express": "^5.0.0",
+    "helmet": "^8.0.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^11.4.1",
+    "pg": "^8.0.0",
+    "sharp": "^0.35.6",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
