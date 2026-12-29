@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administrator setup | Namma Devanga Matrimony</title>
+  <link rel="stylesheet" href="/setup.css">
+  <script src="/setup.js" defer></script>
+</head>
+<body>
+  <header class="brand"><span class="brand-name">Namma Devanga Matrimony</span><span class="brand-subtitle">Administrator setup</span></header>
+  <main>
+    <section class="card" aria-labelledby="heading">
+      <div class="tabs" role="group" aria-label="Administrator action">
+        <button type="button" id="create-tab" aria-pressed="true">Create admin</button>
+        <button type="button" id="reset-tab" aria-pressed="false">Reset password</button>
+      </div>
+      <h1 id="heading">Create administrator</h1>
+      <p id="description" class="intro">Create an admin account with access to the matrimony administration portal.</p>
+      <div id="setup-error" class="notice error" role="alert" hidden></div>
+      <form id="setup-form" method="post">
+        <label for="email">Admin email address <span aria-hidden="true">*</span></label>
+        <input id="email" name="email" type="email" placeholder="admin@example.com" autocomplete="username" maxlength="254" required>
+        <label for="password" id="password-label">Password <span aria-hidden="true">*</span></label>
+        <div class="password-field">
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required aria-describedby="password-help">
+          <button type="button" id="show-password" aria-controls="password confirm-password" aria-pressed="false">Show</button>
+        </div>
+        <p class="hint" id="password-help">Minimum 10 characters. Use a strong, unique password.</p>
+        <label for="confirm-password">Confirm password <span aria-hidden="true">*</span></label>
+        <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+        <label id="reset-confirm" class="notice confirm" hidden>
+          <input id="confirm-reset" type="checkbox">
+          <span>I understand that resetting the password signs this administrator out of all existing sessions.</span>
+        </label>
+        <button type="submit" id="submit" class="primary" disabled>Create administrator</button>
+      </form>
+      <div id="success" role="status" class="notice success" hidden>
+        <h2 id="success-title"></h2>
+        <p id="success-details"></p>
+        <p id="success-instructions"></p>
+      </div>
+      <footer><span class="dot" aria-hidden="true"></span> Private local setup · Closes after one successful action or 10 minutes.</footer>
+    </section>
+  </main>
+</body>
+</html>
