@@ -1,0 +1,16 @@
+{
+  "criteria": {
+    "ageMin": 22,
+    "ageMax": 30,
+    "heightMin": "4 ft 8 in",
+    "heightMax": "6 ft 0 in",
+    "gender": "Female (Bride)",
+    "maritalStatus": "Never married / Unmarried",
+    "motherTongue": "Kannada",
+    "nativeState": "Karnataka",
+    "nativeDistrict": "Bengaluru Urban"
+  },
+  "page": 1,
+  "pageSize": 20,
+  "save": true
+}

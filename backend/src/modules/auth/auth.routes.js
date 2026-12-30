@@ -4,13 +4,14 @@ import { authService } from "./auth.instance.js";
 import { AppError,sendSuccess } from "../../utils/apiResponse.js";
 import { requireAuth,bearer } from "../../middleware/auth.middleware.js";
 import { parseLogin } from "./auth.validation.js";
+import { recoveryService } from "./passwordRecovery.instance.js";
 import { assertTrustedMutation,readRefreshCookie,setRefreshCookie,clearRefreshCookie } from "./auth.cookies.js";
 
 const router=Router();
 const ip=req=>req.ip||req.socket.remoteAddress||"unknown";
 function respond(res,result,message){
   const {refreshToken,...data}=result;
-  setRefreshCookie(res,authConfig,refreshToken,data.sessionExpiresAt);
+  setRefreshCookie(res,authConfig,refreshToken,data.sessionExpiresAt,data.user.role);
   return sendSuccess(res,{message,data});
 }
 function login(role){
@@ -24,6 +25,19 @@ function login(role){
 }
 router.post("/login",login("MEMBER"));
 router.post("/admin/login",login("ADMIN"));
+router.post("/forgot-password",async(req,res)=>{
+  assertTrustedMutation(req,authConfig);
+  if(!req.is("application/json"))throw new AppError("Use application/json.",400,"INVALID_RESET_INPUT");
+  await recoveryService.request(req.body,ip(req));
+  return sendSuccess(res,{message:"If an eligible account exists, reset instructions will be sent."});
+});
+router.post("/reset-password",async(req,res)=>{
+  assertTrustedMutation(req,authConfig);
+  if(!req.is("application/json"))throw new AppError("Use application/json.",400,"INVALID_RESET_INPUT");
+  await recoveryService.confirm(req.body,ip(req));
+  clearRefreshCookie(res,authConfig);
+  return sendSuccess(res,{message:"Password updated. Please sign in again."});
+});
 router.post("/refresh",async(req,res)=>{
   assertTrustedMutation(req,authConfig);
   try{

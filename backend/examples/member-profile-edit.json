@@ -1,0 +1,60 @@
+{
+  "revision": "1",
+  "biodata": {
+    "profileFor": "Self",
+    "fullName": "Registration Test Member",
+    "dateOfBirth": "1997-04-09",
+    "timeOfBirth": "unknown",
+    "placeOfBirth": "Bengaluru",
+    "gender": "Male (Groom)",
+    "caste": "Devanga",
+    "subCommunity": "Test community",
+    "maritalStatus": "Never married / Unmarried",
+    "height": "5 ft 8 in",
+    "weight": "",
+    "weightUnit": "kg",
+    "physicalStatus": "No disability",
+    "motherTongue": "Kannada",
+    "languages": [
+      "Kannada",
+      "English"
+    ],
+    "rashi": "Mesha (Aries)",
+    "nakshatra": "Bharani",
+    "kujaDosham": "No",
+    "eatingHabits": "Vegetarian",
+    "smokingHabits": "Non-smoker",
+    "drinkingHabits": "Non-drinker",
+    "nativeState": "Karnataka",
+    "nativeDistrict": "Bengaluru Urban",
+    "currentCity": "Bengaluru",
+    "aboutMe": "This is a fictional registration test profile used only for local software testing.",
+    "education": "Bachelor's degree",
+    "course": "B.E. / B.Tech - Computer Science",
+    "employmentStatus": "Employed",
+    "employmentSector": "Private sector",
+    "occupation": "Software Engineer",
+    "annualIncome": "₹5–10 lakh",
+    "familyType": "Nuclear",
+    "brothersCount": "1",
+    "marriedBrothersCount": "0",
+    "sistersCount": "0",
+    "marriedSistersCount": "0",
+    "partnerAgeMin": "24",
+    "partnerAgeMax": "31",
+    "partnerHeightMin": "5 ft 0 in",
+    "partnerHeightMax": "5 ft 8 in",
+    "partnerQualification": "Bachelor's degree",
+    "partnerExpectations": "Mutual respect and shared values."
+  },
+  "photoOrder": [
+    {
+      "photoId": "1"
+    },
+    {
+      "uploadIndex": 0
+    }
+  ],
+  "primaryPhotoIndex": 0,
+  "consent": true
+}

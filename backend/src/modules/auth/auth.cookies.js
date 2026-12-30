@@ -20,8 +20,12 @@ export function readRefreshCookie(req,config){
   if(values.length!==1 || !/^[A-Za-z0-9_-]{43}$/.test(values[0])) return null;
   return values[0];
 }
-export function setRefreshCookie(res,config,token,expiresAt){
-  res.cookie(config.refreshCookieName,token,{...options(config),maxAge:Math.max(0,new Date(expiresAt).getTime()-Date.now())});
+export function setRefreshCookie(res,config,token,expiresAt,role="MEMBER"){
+  // Member cookie lives for the browser session, with server-side absolute
+  // expiry still enforced. Admin cookie retains its original short lifetime.
+  const cookieOptions=options(config);
+  if(role==="ADMIN")cookieOptions.maxAge=Math.max(0,new Date(expiresAt).getTime()-Date.now());
+  res.cookie(config.refreshCookieName,token,cookieOptions);
 }
 export function clearRefreshCookie(res,config){
   res.clearCookie(config.refreshCookieName,options(config));

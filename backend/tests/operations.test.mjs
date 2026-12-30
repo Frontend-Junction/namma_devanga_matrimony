@@ -1,0 +1,102 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import * as v from "../src/modules/operations/operations.validation.js";
+import * as repo from "../src/modules/operations/operations.repository.js";
+import {createOperationsService,mapOperationsError} from "../src/modules/operations/operations.service.js";
+import {parseLifecycleConfig} from "../src/modules/operations/lifecycle.config.js";
+import {runLifecyclePoll,refreshDashboard} from "../src/modules/operations/lifecycle.service.js";
+import {isCurrentMembershipNotice} from "../src/modules/operations/lifecycle.notifications.js";
+const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
+const sql=read("../database/migrations/devanga/012_admin_operations_and_membership_lifecycle.sql");
+const auth={userId:"1",sessionId:"00000000-0000-4000-8000-000000000001",role:"ADMIN"};
+const member={...auth,userId:"2",role:"MEMBER"};
+const plan={expectedVersion:"1",displayName:"Jeevana Sangathi",priceInr:"2999",validityType:"UNTIL_MARRIED",durationMonths:null,
+ contactLimit:350,relationshipManager:true,description:{intro:"Your future",highlights:["No fixed expiry"]},badgeText:null,isPublished:true,sortOrder:40};
+function fakePool(answer=()=>({rows:[]})){
+ const calls=[];let released=0;const db={query:async(s,args)=>{calls.push([s,args]);return answer(s,args);},release:()=>{released++;}};
+ return {pool:{connect:async()=>db},calls,released:()=>released};
+}
+const dbWith=rows=>({query:async()=>({rows})});
+test("rupee strings convert exactly to integer paise",()=>{assert.equal(v.inrToPaise("2999"),299900);assert.equal(v.inrToPaise("899.05"),89905);assert.equal(v.inrToPaise("0.01"),1);assert.equal(v.inrToPaise(null),null);});
+test("invalid money and numeric coercion rejected",()=>{for(const n of [2999,"1e2","0","-2","1.001","10000000.01","02999","₹899","9. 9",[]])assert.throws(()=>v.inrToPaise(n));});
+test("four-card editable catalog only",()=>{assert.equal(v.parsePlan("UNTIL_MARRIED",plan).pricePaise,299900);for(const c of ["FREE","PRIVATE_PILOT","other"])assert.throws(()=>v.parsePlan(c,plan));});
+test("plan duration combinations enforced",()=>{assert.throws(()=>v.parsePlan("UNTIL_MARRIED",{...plan,durationMonths:120}));assert.throws(()=>v.parsePlan("ONE_YEAR",{...plan,validityType:"MONTHS"}));assert.equal(v.parsePlan("ONE_YEAR",{...plan,validityType:"MONTHS",durationMonths:12}).durationMonths,12);});
+test("cannot publish unpriced plan",()=>{assert.throws(()=>v.parsePlan("UNTIL_MARRIED",{...plan,priceInr:null}));assert.equal(v.parsePlan("UNTIL_MARRIED",{...plan,priceInr:null,isPublished:false}).pricePaise,null);});
+test("extra pricing, status, owner and raw HTML fields rejected",()=>{for(const k of ["pricePaise","paid","adminId","descriptionHtml","currency"])assert.throws(()=>v.parsePlan("UNTIL_MARRIED",{...plan,[k]:1}));});
+test("description is bounded text JSON",()=>{assert.throws(()=>v.parsePlan("UNTIL_MARRIED",{...plan,description:{intro:"x",highlights:Array(13).fill("x")}}));assert.throws(()=>v.parsePlan("UNTIL_MARRIED",{...plan,description:{intro:"x",highlights:[1]}}));assert.throws(()=>v.parsePlan("UNTIL_MARRIED",{...plan,description:{intro:"x",highlights:[],html:"<script>"}}));});
+test("positive bigint IDs retained exactly, no floating point truncation",()=>{assert.equal(v.id("9223372036854775807"),"9223372036854775807");for(const x of ["9223372036854775808","0","-1","1 OR 1=1",1])assert.throws(()=>v.id(x));});
+test("keyset paging is bounded and rejects unknown filters",()=>{assert.deepEqual(v.parseSubscriptions({limit:"100",before:"123",status:"ACTIVE"}),{limit:100,before:"123",status:"ACTIVE",matrimonyId:null});for(const q of [{limit:"101"},{limit:["1","2"]},{page:"1000000"},{status:"anything"},{before:"-1"},{needsManager:"true"}])assert.throws(()=>v.parseSubscriptions(q));});
+test("orders cursor and status are validated",()=>{const x="ndm_"+"a".repeat(32);assert.equal(v.parseOrders({before:x,status:"REVIEW"}).before,x);for(const q of [{before:"1"},{environment:"live"},{status:"SUCCESS"}])assert.throws(()=>v.parseOrders(q));});
+test("manager is descriptive plan metadata only; no staff API or assignment schema",()=>{
+ const routes=read("../src/modules/operations/operations.routes.js"), repository=read("../src/modules/operations/operations.repository.js");
+ for(const name of ["relationship_managers","subscription_manager_assignments","assign_subscription_manager","manager_code","MANAGER_ASSIGNMENT","awaitingManager","operations_manager_pending_idx"])
+  assert(!sql.includes(name),"Unexpected manager schema: "+name);
+ assert.doesNotMatch(routes,/\/managers|\/manager"/);
+ assert.doesNotMatch(repository,/managerJoin|managerStatus|assignManager|manager_code|business_email|needsManager/);
+ assert.equal(v.parsePlan("UNTIL_MARRIED",plan).relationshipManager,true);
+ assert.equal(v.parsePlan("UNTIL_MARRIED",{...plan,relationshipManager:false}).relationshipManager,false);
+});
+test("member closure must expressly confirm and cannot ask for refund flag",()=>{assert.equal(v.parseClosure({reason:"MARRIED",confirmClosure:true}).reason,"MARRIED");for(const x of [{reason:"MARRIED",confirmClosure:false},{reason:"MARRIED",confirmClosure:true,subscriptionId:"42"},{reason:"OTHER",confirmClosure:true},{reason:"STOP_SEARCH",confirmClosure:true,refund:true}])assert.throws(()=>v.parseClosure(x));});
+test("closure decisions require note and valid status",()=>{assert.deepEqual(v.parseClosureReview({decision:"REJECTED",note:"Please contact support."}),{decision:"REJECTED",note:"Please contact support."});assert.throws(()=>v.parseClosureReview({decision:"APPROVED",note:" "}));assert.throws(()=>v.parseClosureReview({decision:"REFUNDED",note:"x"}));});
+test("suspension/restoration can't alter role, disabled account, or skip expected status",()=>{assert.equal(v.parseMemberStatus({expectedStatus:"ACTIVE",status:"SUSPENDED",reason:"Duplicate profile"}).status,"SUSPENDED");for(const body of [{status:"SUSPENDED",reason:"x"},{expectedStatus:"DISABLED",status:"ACTIVE",reason:"x"},{expectedStatus:"ACTIVE",status:"ACTIVE",reason:"x"},{expectedStatus:"ACTIVE",status:"SUSPENDED",reason:"x",role:"ADMIN"}])assert.throws(()=>v.parseMemberStatus(body));});
+test("managed plan output generates safe HTML and displays exact price",()=>{const r=repo.managedPlan({plan_id:"1",plan_code:"UNTIL_MARRIED",display_name:"Jeevana Sangathi",kind:"PAID",price_paise:"299900",currency:"INR",
+ validity_type:"UNTIL_MARRIED",contact_limit:350,relationship_manager:true,description:{intro:"<script>alert(1)</script>",highlights:[]},catalog_version:"4"});
+ assert.equal(r.priceInr,2999);assert(r.benefits.includes("Dedicated relationship manager"));assert.equal(r.catalogVersion,"4");assert.doesNotMatch(r.descriptionHtml,/<script>/);assert.match(r.descriptionHtml,/&lt;script&gt;/);});
+test("member forbidden on all administrator service actions",async()=>{const f=fakePool(),svc=createOperationsService({pool:f.pool,environment:"test",adminMfaRequired:true});
+ for(const fn of [()=>svc.dashboard(member),()=>svc.updatePlan(member,plan),()=>svc.subscriptions(member,{}),()=>svc.orders(member,{}),()=>svc.review(member,"1",{}),()=>svc.memberStatus(member,"NDM00000001",{})])await assert.rejects(fn,e=>e.code==="FORBIDDEN");assert.equal(f.calls.length,0);});
+test("admin not permitted to impersonate member lifecycle",async()=>{const f=fakePool(),svc=createOperationsService({pool:f.pool,environment:"test",adminMfaRequired:true});await assert.rejects(()=>svc.member(auth),e=>e.code==="FORBIDDEN");await assert.rejects(()=>svc.request(auth,{}),e=>e.code==="FORBIDDEN");});
+test("admin service uses trusted actor config and commit on mutation",async()=>{const f=fakePool(),svc=createOperationsService({pool:f.pool,environment:"development",adminMfaRequired:false,repo:{reviewClosure:async(db,a,id,input)=>{assert.deepEqual(a,{userId:auth.userId,sessionId:auth.sessionId,environment:"development",mfaRequired:false});return {id,input};}}});
+ assert.deepEqual(await svc.review(auth,"12",{decision:"REJECTED",note:"x"}),{id:"12",input:{decision:"REJECTED",note:"x"}});assert.equal(f.calls[0][0],"BEGIN");assert.equal(f.calls.at(-1)[0],"COMMIT");assert.equal(f.released(),1);});
+test("stale plan update maps to 409 and rolls back",async()=>{const f=fakePool(),svc=createOperationsService({pool:f.pool,environment:"test",adminMfaRequired:true,repo:{updatePlan:async()=>{throw Object.assign(new Error("raw database text"),{code:"NL004"});}}});
+ await assert.rejects(()=>svc.updatePlan(auth,plan),e=>e.status===409&&e.code==="OPERATIONS_CONFLICT"&&!e.message.includes("raw"));assert.equal(f.calls.at(-1)[0],"ROLLBACK");});
+test("member service rechecks current own viewer before reading",async()=>{const f=fakePool(),svc=createOperationsService({pool:f.pool,environment:"test",adminMfaRequired:true,repo:{getViewer:async()=>null,memberLifecycle:async()=>{assert.fail("must not read");}}});
+ await assert.rejects(()=>svc.member(member),e=>e.code==="INVALID_SESSION");assert.equal(f.calls.at(-1)[0],"ROLLBACK");});
+test("missing snapshot responds null and reads only snapshot, no request count scan",async()=>{let query;const data=await repo.dashboard({query:async(s,args)=>(query=s,assert.deepEqual(args,["test"]),{rows:[]})},"development");
+ assert.deepEqual(data,{paymentEnvironment:"test",calculatedAt:null,metrics:null});assert.match(query,/operations_dashboard_snapshots/);assert.doesNotMatch(query,/count\(/i);});
+test("production payment list restricted to live and selects no credentials",async()=>{let query,args;await repo.orders({query:async(s,a)=>(query=s,args=a,{rows:[]})},"production",{limit:25,before:null,status:"PAID",matrimonyId:null});
+ assert.deepEqual(args,["live","PAID",26]);assert.match(query,/o.environment=\$1/);assert.doesNotMatch(query,/payment_session_id|customer_phone|merchant_fingerprint|OFFSET/);});
+test("member lifecycle contains only own subscription and closure; no staff assignment info",async()=>{
+ let n=0;const result=await repo.memberLifecycle({query:async(s,args)=>{
+  assert.deepEqual(args,["12"]);assert.doesNotMatch(s,/manager|assignment|business_email/i);
+  return {rows:n++===0?[{subscription_id:"15",validity_type_snapshot:"UNTIL_MARRIED"}]:[]};
+ }},{profile_id:"12"});
+ assert.deepEqual(result,{subscriptionId:"15",closure:{eligible:true,history:[],automaticRefund:false}});
+});
+test("member closure status is own active term; prior pending request blocks new request",async()=>{let n=0;const result=await repo.memberLifecycle({query:async(s,args)=>{assert.deepEqual(args,["12"]);return {rows:n++===0?[{subscription_id:"5",validity_type_snapshot:"UNTIL_MARRIED"}]:[{subscription_id:"5",request_id:"4",status:"PENDING"}]};}},{profile_id:"12"});
+ assert.equal(result.closure.eligible,false);assert.equal(result.closure.automaticRefund,false);});
+test("order detail not found never loads another order's transactions",async()=>{let n=0;assert.equal(await repo.orderDetail({query:async()=>{n++;return {rows:[]};}},"test","ndm_"+"a".repeat(32)),null);assert.equal(n,1);});
+test("lifecycle config defaults, limits, and explicit disable",()=>{const c=parseLifecycleConfig({});assert.equal(c.enabled,true);assert.equal(c.pollMs,15000);assert.equal(c.batchSize,100);
+ assert.equal(parseLifecycleConfig({LIFECYCLE_WORKER_ENABLED:"false"}).enabled,false);for(const x of [{LIFECYCLE_WORKER_ENABLED:"yes"},{LIFECYCLE_JOB_BATCH_SIZE:"201"},{OPERATIONS_DASHBOARD_REFRESH_MS:"1"},{LIFECYCLE_DB_TIMEOUT_MS:"NaN"}])assert.throws(()=>parseLifecycleConfig(x));});
+test("lifecycle poll processes bounded committed batches with DB timeout",async()=>{const config={...parseLifecycleConfig({}),batchSize:2,maxBatches:3};let count=0;const f=fakePool(s=>s.includes("process_membership_lifecycle_jobs")?{rows:[{processed:2,queued:1,expired:1,skipped:1}]}:{rows:[]});
+ const result=await runLifecyclePoll(f.pool,config,"development");assert.deepEqual(result,{processed:6,queued:3,expired:3,skipped:3});count=f.calls.filter(([s])=>s==="COMMIT").length;assert.equal(count,3);assert(f.calls.some(([s])=>s.includes("statement_timeout")));});
+test("lifecycle stops early if no jobs or shutdown requested",async()=>{const config=parseLifecycleConfig({});const f=fakePool(s=>s.includes("process_membership_lifecycle_jobs")?{rows:[{processed:0,queued:0,expired:0,skipped:0}]}:{rows:[]});await runLifecyclePoll(f.pool,config,"development");assert.equal(f.released(),1);
+ await runLifecyclePoll(f.pool,config,"development",{stopping:()=>true});assert.equal(f.released(),1);});
+test("dashboard refresh isolates production live environment",async()=>{const f=fakePool((s,args)=>{if(s.includes("refresh_operations_dashboard")){assert.deepEqual(args,["live"]);return {rows:[{refreshed:true}]};}return {rows:[]};});assert.equal(await refreshDashboard(f.pool,parseLifecycleConfig({}),"production"),true);});
+test("stale lifecycle notice skipped at email dispatch; older receipts preserved",async()=>{const row={recipient:"member@example.test",event_type:"PLAN_EXPIRING_7D",event_id:"membership:123"};
+ assert.equal(await isCurrentMembershipNotice(dbWith([{eligible:false}]),row,"development"),false);assert.equal(await isCurrentMembershipNotice(dbWith([{eligible:true}]),row,"development"),true);
+ assert.equal(await isCurrentMembershipNotice({query:()=>assert.fail("legacy event should not query")},{...row,event_type:"PAYMENT_SUCCESS"},"development"),true);
+ assert.equal(await isCurrentMembershipNotice({query:()=>assert.fail("invalid ID should not query")},{...row,event_id:"membership:9223372036854775808"},"development"),false);});
+test("migration is additive, no catalog seed rewrite, no payment mutations or refunds",()=>{assert.match(sql,/Complete Batches 1–11/);assert.match(sql,/ADD COLUMN catalog_version/);assert.doesNotMatch(sql,/DROP TABLE|DELETE FROM|UPDATE namma_devanga_matrimony\.payment_orders|INSERT INTO namma_devanga_matrimony\.payment_orders|complete_payment_refund\(/i);assert.doesNotMatch(sql,/INSERT INTO namma_devanga_matrimony\.membership_plans/i);});
+test("DB schedules three expiry jobs from verified term insert; not lifetime",()=>{assert.match(sql,/AFTER INSERT ON namma_devanga_matrimony\.member_subscriptions/);assert.match(sql,/NEW\.ends_at IS NOT NULL AND NEW\.status='ACTIVE'/);assert.match(sql,/UNIQUE\(subscription_id,event_type\)/);assert.match(sql,/PLAN_EXPIRING_7D[\s\S]*168 hours/);assert.match(sql,/PLAN_EXPIRING_1D[\s\S]*24 hours/);assert.match(sql,/membership_lifecycle_jobs\(due_at,job_id\) WHERE completed_at IS NULL/);});
+test("job processing locks, bounded batches, atomic dedup, database clock and no SMTP",()=>{const fn=sql.slice(sql.indexOf("CREATE FUNCTION namma_devanga_matrimony.process_membership_lifecycle_jobs"),sql.indexOf("-- Private helper"));
+ assert.match(fn,/p_limit NOT BETWEEN 1 AND 200/);assert.match(fn,/pg_try_advisory_xact_lock/);assert.match(fn,/FOR UPDATE SKIP LOCKED/);assert.match(fn,/status='EXPIRED'/);assert.match(fn,/ON CONFLICT DO NOTHING/);assert.match(fn,/completed_at=clock_timestamp\(\)/);assert.doesNotMatch(fn,/fetch\(|sendEmail|payment_orders/);});
+test("notice checks replacement term, verified contact and exact time windows",()=>{assert.match(sql,/p_at<s.ends_at-interval '144 hours'/);assert.match(sql,/p_at<s.ends_at\+interval '168 hours'/);assert.match(sql,/newer.starts_at>=s.ends_at/);assert.match(sql,/u.email=p_recipient/);assert.match(sql,/u.email_verification_mode='SMTP' AND u.mobile_verification_mode='SMS'/);});
+test("SQL admin mutators use session lock, MFA gate, immutable paid snapshots",()=>{assert.match(sql,/s.role_at_login='ADMIN' AND u.role='ADMIN'/);assert.match(sql,/s.revoked_at IS NULL AND s.expires_at>clock_timestamp\(\)/);assert.match(sql,/s.mfa_verified_at IS NOT NULL/);assert.match(sql,/old_plan.catalog_version<>p_version/);
+ const fn=sql.slice(sql.indexOf("CREATE FUNCTION namma_devanga_matrimony.update_managed_plan"),sql.indexOf("-- Voluntary closure of an until-married term."));assert.match(fn,/membership_operations_audit/);assert.doesNotMatch(fn,/UPDATE namma_devanga_matrimony\.member_subscriptions/);});
+test("DB disables direct writes, only grants guarded functions, no payment privilege",()=>{assert.match(sql,/REVOKE ALL ON namma_devanga_matrimony.membership_closure_requests/);assert.match(sql,/FROM PUBLIC,namma_devanga_app/);assert.match(sql,/GRANT EXECUTE ON FUNCTION namma_devanga_matrimony.membership_notice_eligible/);assert.doesNotMatch(sql,/GRANT (UPDATE|INSERT|DELETE) ON/i);});
+test("closure locks ownership and active until-married only; no refund or account change",()=>{const fn=sql.slice(sql.indexOf("CREATE FUNCTION namma_devanga_matrimony.request_membership_closure"),sql.indexOf("-- Suspend an approved"));
+ assert.match(fn,/lock_social_actor/);assert.match(fn,/validity_type_snapshot='UNTIL_MARRIED'/);assert.match(fn,/status='CANCELLED',cancelled_at=clock_timestamp\(\)/);assert.doesNotMatch(fn,/payment_orders|payment_refunds|UPDATE namma_devanga_matrimony\.users/);});
+test("suspension only MEMBER role and revokes all existing sessions; no approval override",()=>{const fn=sql.slice(sql.indexOf("CREATE FUNCTION namma_devanga_matrimony.set_member_operational_status"),sql.indexOf("-- Dashboard snapshot"));
+ assert.match(fn,/u.role='MEMBER'/);assert.match(fn,/UPDATE namma_devanga_matrimony.auth_sessions SET revoked_at/);assert.match(fn,/v_old<>p_expected/);assert.doesNotMatch(fn,/SET approval_status|SET role=|UPDATE namma_devanga_matrimony\.payment_/);});
+test("routes are authenticated, rate limited, trusted mutations and no new financial writes",()=>{const code=read("../src/modules/operations/operations.routes.js"),index=read("../src/routes/index.js");
+ assert.match(code,/adminRouter.use\(requireAuth,requireAdmin\)/);assert.match(code,/memberRouter.use\(requireAuth,requireMember\)/);assert.match(code,/assertTrustedMutation\(req,authConfig\)/);assert.match(code,/incrementLimit/);
+ assert.doesNotMatch(code,/(post|put|patch)\("\/orders/);assert(index.indexOf('router.use("/admin/operations"')<index.indexOf('router.use("/admin", adminRoutes)'));});
+test("payment receipts retain transaction details; membership notice eligibility is checked before delivery",()=>{
+ const dispatch=read("../src/modules/notifications/notificationDispatch.js");
+ const data=read("../src/modules/notifications/notificationData.js");
+ const renderer=read("../src/modules/notifications/emailTemplates.js");
+ assert.match(data,/PAYMENT_SUCCESS/);assert.match(renderer,/Transaction ID/);
+ assert.match(data,/await isCurrentMembershipNotice/);assert.match(dispatch,/DELIVERY_QUOTA_EXHAUSTED/);
+ assert(dispatch.indexOf("await load(pool,row,env)")<dispatch.indexOf("await sendEmail"));
+});
