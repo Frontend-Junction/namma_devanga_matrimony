@@ -4,11 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { HeartHandshake, LogOut, Menu, X } from "lucide-react";
 
-import { useAppDispatch } from "../../../hooks/useRedux";
-
-import { logout } from "../../../features/auth/authSlice";
-
-import { clearDemoSession } from "../../../features/auth/demoAuth";
+import { signOut } from "../../../services/api";
 
 import {
   MEMBER_NAVIGATION_LINKS,
@@ -19,7 +15,7 @@ import {
 import { scrollToSection } from "../../../utils/scrollToSection";
 
 const MemberNavbar = () => {
-  const dispatch = useAppDispatch();
+  const [logoutError, setLogoutError] = useState("");
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -41,7 +37,7 @@ const MemberNavbar = () => {
   // Close mobile navigation when switching to desktop
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(min-width: 64rem)");
+    const mediaQuery = window.matchMedia("(min-width: 90rem)");
 
     const handleResize = (event) => {
       if (event.matches) {
@@ -93,10 +89,13 @@ const MemberNavbar = () => {
 
   // Logout
 
-  const handleLogout = () => {
-    clearDemoSession();
-
-    dispatch(logout());
+  const handleLogout = async () => {
+    try {
+      await signOut();
+    } catch (e) {
+      setLogoutError(e.message);
+      return;
+    }
 
     closeMobileMenu();
 
@@ -124,6 +123,11 @@ const MemberNavbar = () => {
         bg-white shadow-sm
       "
     >
+      {logoutError && (
+        <div role="alert" className="bg-red-50 px-4 py-2 text-red-800">
+          {logoutError}
+        </div>
+      )}
       {/* Navbar Container */}
 
       <div
@@ -200,7 +204,7 @@ const MemberNavbar = () => {
           aria-label="Member navigation"
           className="
             hidden shrink-0 items-center
-            gap-3 lg:flex
+            gap-3 2xl:flex
             xl:gap-5
             2xl:gap-7
           "
@@ -281,7 +285,7 @@ const MemberNavbar = () => {
             rounded-xl border border-border-light
             text-primary transition-colors
             hover:bg-primary-light
-            lg:hidden
+            2xl:hidden
           "
         >
           {isMobileMenuOpen ? (
@@ -306,7 +310,7 @@ const MemberNavbar = () => {
             bg-white px-3 py-3
             shadow-lg
             sm:px-6
-            lg:hidden
+            2xl:hidden
           "
         >
           <div className="flex flex-col gap-1.5">

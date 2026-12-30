@@ -20,6 +20,7 @@ const Home = () => {
   // Check whether the member is logged in
 
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
+  const authReady = useAppSelector((s) => s.auth.ready);
 
   // Handles hash navigation, browser refresh,
   // smooth scrolling and active section highlighting.
@@ -41,7 +42,7 @@ const Home = () => {
 
       {/* Create Biodata - Only for public visitors */}
 
-      {!isAuthenticated && <BiodataSection />}
+      {authReady && !isAuthenticated && <BiodataSection />}
 
       <AboutSection />
 

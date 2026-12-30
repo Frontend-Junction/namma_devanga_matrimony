@@ -1,32 +1,30 @@
 import { createSlice } from "@reduxjs/toolkit";
-
-import { restoreDemoMember } from "./demoAuth";
-
-const initialState = {
-  member: restoreDemoMember(),
-};
-
-const authSlice = createSlice({
+const slice = createSlice({
   name: "auth",
-
-  initialState,
-
+  initialState: { member: null, admin: null, ready: false, error: "" },
   reducers: {
-    loginSuccess: (state, action) => {
-      state.member = action.payload;
+    sessionChanged(state, { payload }) {
+      state.member = payload?.role === "MEMBER" ? payload : null;
+      state.admin = payload?.role === "ADMIN" ? payload : null;
+      state.ready = true;
+      state.error = "";
     },
-
-    logout: (state) => {
+    sessionFailed(state, { payload }) {
+      state.ready = true;
+      state.error = payload;
+    },
+    loginSuccess(state, { payload }) {
+      state.member = payload;
+    },
+    logout(state) {
       state.member = null;
+      state.admin = null;
+      state.ready = true;
     },
   },
 });
-
-export const { loginSuccess, logout } = authSlice.actions;
-
-// Selectors
+export const { sessionChanged, sessionFailed, loginSuccess, logout } =
+  slice.actions;
 export const selectCurrentMember = (state) => state.auth.member;
-
 export const selectIsAuthenticated = (state) => Boolean(state.auth.member);
-
-export default authSlice.reducer;
+export default slice.reducer;

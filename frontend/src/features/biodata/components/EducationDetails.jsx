@@ -11,17 +11,7 @@ import { useBiodataForm } from "../formContext.js";
 
 const OTHER = "Other";
 
-const QUALIFICATIONS = Object.keys(EDUCATION_COURSES);
 
-const INCOME_OPTIONS = [
-  "Below ₹3 lakh",
-  "₹3–5 lakh",
-  "₹5–10 lakh",
-  "₹10–20 lakh",
-  "₹20–50 lakh",
-  "Above ₹50 lakh",
-  "Prefer not to disclose",
-];
 
 const selectClass = `
   w-full min-w-0 rounded-xl border

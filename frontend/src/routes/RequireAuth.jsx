@@ -1,39 +1,40 @@
 import { Suspense } from "react";
-
-import { Navigate, Outlet } from "react-router-dom";
-
-import { useAppSelector } from "../hooks/useRedux";
-
-import { selectIsAuthenticated } from "../features/auth/authSlice";
-
-import { ROUTES } from "../constants/navigation";
-
-const RequireAuth = () => {
-  const isAuthenticated = useAppSelector(selectIsAuthenticated);
-
-  if (!isAuthenticated) {
-    return <Navigate to={ROUTES.LOGIN} replace />;
-  }
-
+import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { Loading, ErrorNotice } from "../integration/shared";
+import { restoreSession } from "../services/api";
+import { useDispatch } from "react-redux";
+import { sessionFailed } from "../features/auth/authSlice";
+export default function RequireAuth() {
+  const { ready, member, error } = useSelector((s) => s.auth);
+  const location = useLocation(),
+    dispatch = useDispatch();
+  if (!ready) return <Loading />;
+  if (error)
+    return (
+      <div className="ndm-page">
+        <ErrorNotice error={error} />
+        <button
+          className="ndm-btn"
+          onClick={() =>
+            restoreSession().catch((e) => dispatch(sessionFailed(e.message)))
+          }
+        >
+          Retry
+        </button>
+      </div>
+    );
+  if (!member)
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: location.pathname + location.search }}
+        replace
+      />
+    );
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          <div
-            className="
-              size-10 animate-spin rounded-full
-              border-4 border-primary/20
-              border-t-primary
-            "
-            role="status"
-            aria-label="Loading dashboard"
-          />
-        </div>
-      }
-    >
+    <Suspense fallback={<Loading />}>
       <Outlet />
     </Suspense>
   );
-};
-
-export default RequireAuth;
+}
