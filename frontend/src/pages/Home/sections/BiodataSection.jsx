@@ -1,5 +1,3 @@
-import { FileText } from "lucide-react";
-
 import BiodataWizard from "../../../features/biodata/BiodataWizard";
 
 import { SECTIONS } from "../../../constants/navigation";
@@ -13,11 +11,6 @@ const BiodataSection = () => {
     >
       <div className="mx-auto w-full max-w-5xl px-4 sm:px-8 lg:px-10">
         <div className="mb-8 text-center sm:mb-10">
-          <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-primary-light px-4 py-2 text-xs font-semibold text-primary">
-            <FileText size={15} />
-            Create your profile
-          </div>
-
           <h2
             id="biodata-heading"
             className="mt-4 text-3xl font-extrabold tracking-tight text-primary sm:text-4xl lg:text-5xl"

@@ -125,7 +125,7 @@ const ContactForm = () => {
       const result = await api("/contact", {
         method: "POST",
         public: true,
-        body: formData,
+        body: { ...formData, email: formData.email.trim() || null },
       });
       setStatus("Your enquiry was received. Reference: " + result.enquiryId);
       setFormData(INITIAL_CONTACT_FORM);
@@ -417,7 +417,7 @@ const ContactForm = () => {
           "
         >
           <Send size={19} aria-hidden="true" />
-          Send Message
+          {busy ? "Sending…" : "Send Message"}
         </button>
 
         {/* Submission Status */}

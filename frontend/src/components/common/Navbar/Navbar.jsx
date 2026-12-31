@@ -51,7 +51,7 @@ const Navbar = () => {
     // Scroll again if already on the same hash.
 
     if (isHomePage && window.location.hash === hash) {
-      scrollToSection(sectionId);
+      scrollToSection(sectionId, { behavior: "instant" });
 
       return;
     }

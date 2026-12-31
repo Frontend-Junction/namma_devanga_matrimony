@@ -28,7 +28,7 @@ export const validateContactForm = (values) => {
 
   // Email validation (optional)
 
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     errors.email = "Please enter a valid email address.";
   }
 

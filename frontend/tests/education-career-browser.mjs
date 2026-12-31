@@ -1,0 +1,86 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {sections} from '../src/integration/profileSchema.js';
+const base=process.env.UI_TEST_URL||'http://127.0.0.1:5173';
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+const page=await browser.newPage({viewport:{width:1280,height:900}});
+const errors=[],edits=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+let id=1;const masters={};
+for(const s of sections.flat().filter(x=>x.group&&!x.parent))if(!masters[s.group])masters[s.group]=[{id:id++,label:s.group,code:s.group==='genders'?'MALE_GROOM':s.group==='employmentStatuses'?'EMPLOYED':'SAMPLE',numericValue:0,requiresOther:false}];
+masters.qualifications=[{id:501,label:'B.E.',category:'Bachelors – Engineering & Computers'},{id:502,label:'MBA',category:'Masters – Management'},{id:503,label:'Other qualification',requiresOther:true,category:'Other'}];
+masters.occupations=[{id:601,label:'Software Engineer',aliases:'Software Developer',category:'IT'},{id:602,label:'Doctor',category:'Medicine'},{id:603,label:'Other',requiresOther:true,category:'Other'}];
+const values={fullName:'Fictional Member',dateOfBirth:'1995-01-01',timeOfBirth:'unknown',placeOfBirth:'Bengaluru',currentCity:'Bengaluru',aboutMe:'A fictional profile for testing the education and career form only.',email:'member@example.test',mobile:'+919000000001',nativeDistrict:701,education:501,occupation:'Legacy Custom Title',partnerOccupation:'Software Developer'};
+for(const spec of sections.flat().filter(x=>x.required&&x.kind==='master'&&!x.parent))if(values[spec.key]==null)values[spec.key]=masters[spec.group][0].id;
+const profile={matrimonyId:'NDM00000001',revision:'1',approvalStatus:'APPROVED',accountStatus:'ACTIVE',values,labels:{},photos:[{photoId:'1',isPrimary:true,url:'/api/v1/members/me/photos/1'}]};
+let signed=true;
+try{
+ await page.route('**/api/v1/**',async route=>{
+  const req=route.request(),p=new URL(req.url()).pathname.slice(7),method=req.method();
+  const headers={'access-control-allow-origin':base,'access-control-allow-credentials':'true','access-control-allow-headers':'x-ndm-client,authorization,content-type','access-control-allow-methods':'GET,POST,PUT,OPTIONS'};
+  if(method==='OPTIONS')return route.fulfill({status:204,headers});
+  let data=null,status=200;
+  if(p==='/auth/refresh'){if(signed)data={accessToken:'mock',user:{role:'MEMBER',userId:'1',matrimonyId:profile.matrimonyId},sessionExpiresAt:'2030-01-01'};else status=401;}
+  else if(p==='/masters')data=masters;
+  else if(p.endsWith('/districts'))data={options:[{id:701,label:'Bengaluru Urban'}]};
+  else if(p==='/masters/qualifications/501/courses')data={options:[{id:801,label:'Computer Science'},{id:802,label:'Information Science'},{id:803,label:'Other',requiresOther:true}]};
+  else if(p==='/masters/qualifications/502/courses')data={options:[{id:804,label:'MBA'}]};
+  else if(p==='/masters/qualifications/503/courses')data={options:[]};
+  else if(p==='/members/me/profile'&&method==='PUT'){edits.push(req.postData());signed=false;data={approvalStatus:'PENDING',requiresSignIn:true};}
+  else if(p==='/members/me/profile')data=profile;
+  else if(p==='/members/me/photos/1')return route.fulfill({status:200,headers,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="gray"/></svg>'});
+  else status=404;
+  return route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(status<400?{success:true,data}:{success:false,message:'Fixture endpoint unavailable'})});
+ });
+ await page.goto(base+'/dashboard/edit-biodata');
+ const w=page.locator('.ndm-wizard');const next=()=>w.getByRole('button',{name:'Next →'}).click();
+ const sel=(key,value)=>w.locator('#bio-'+key).selectOption(String(value));
+ const multi=async(key,...labels)=>{
+  await w.locator('#bio-'+key).click();
+  const menu=w.locator('.ndm-career-popup');
+  for(const label of labels)await menu.getByRole('checkbox',{name:label,exact:true}).check();
+  await menu.getByRole('button',{name:'Done',exact:true}).click();
+ };
+ await w.locator('#bio-nativeDistrict option[value="701"]').waitFor({state:'attached'});
+ await next();await w.locator('#bio-education').waitFor();
+ assert.equal(await w.locator('#bio-occupationId').inputValue(),'603');
+ assert.equal(await w.locator('#bio-occupationIdOther').inputValue(),'Legacy Custom Title');
+ await next();assert.equal(await w.locator('#bio-error-course').innerText(),'This field is required.');
+ assert.equal(await w.locator('#bio-education optgroup[label="Bachelors – Engineering & Computers"]').count(),1);
+ const bounds=await w.locator('#bio-occupationId').evaluate(e=>({border:getComputedStyle(e).borderTopWidth,height:e.getBoundingClientRect().height}));assert.equal(bounds.border,'1px');assert.ok(bounds.height>=44);
+ await w.locator('#bio-educationDetail').fill('Computer Science at VTU');
+ await w.locator('#bio-occupationDetail').fill('Senior Software Developer');
+ await sel('occupationId',601);
+ await sel('course',801);
+ await sel('education',502);
+ assert.equal(await w.locator('#bio-course').inputValue(),'');
+ await sel('education',501);
+ await sel('course',802);
+ if(process.env.UI_PREVIEW_DIR)await page.screenshot({path:process.env.UI_PREVIEW_DIR+'/education-desktop.png',fullPage:false});
+ await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+ if(process.env.UI_PREVIEW_DIR)await page.screenshot({path:process.env.UI_PREVIEW_DIR+'/education-mobile.png'});
+ await page.setViewportSize({width:1280,height:900});
+ await next();await w.locator('#bio-fatherName').waitFor();await next();
+ await w.locator('#bio-partnerQualifications').waitFor();
+ assert.equal(await w.getByRole('button',{name:'Remove Software Engineer'}).count(),1);
+ await sel('partnerRashi',masters.rashis[0].id);
+ await sel('partnerNakshatra',masters.nakshatras[0].id);
+ await multi('partnerQualifications','B.E.','MBA','Other qualification');
+ assert.match(await w.locator('label[for="bio-partnerQualificationsOther"]').innerText(),/optional/);
+ assert.equal(await w.locator('#bio-partnerQualificationsOther').inputValue(),'');
+ await multi('partnerCourses','Computer Science','MBA');
+ await multi('partnerOccupations','Doctor');
+ assert.equal(await w.getByRole('button',{name:'Remove Doctor'}).count(),1);
+ assert.equal(await w.getByRole('button',{name:'Remove Computer Science'}).count(),1);
+ assert.equal(await w.getByRole('button',{name:'Remove MBA'}).count(),2);
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+ await next();await w.locator('#bio-consent').check();
+ await w.getByRole('button',{name:'Finish biodata →'}).click();
+ try{await page.waitForURL('**/login?review=submitted',{timeout:12000});}catch(e){console.log('URL',page.url(),'edits',edits.length,'Errors',await page.locator('.bio-error,.ndm-alert').allTextContents(),errors);throw e;}
+ assert.equal(edits.length,1);
+ assert.match(edits[0],/"occupationId":601/);assert.match(edits[0],/"partnerOccupations":\[601,602\]/);
+ assert.match(edits[0],/"partnerCourses":\[801,804\]/);assert.match(edits[0],/"course":802/);
+ assert.match(edits[0],/partnerRashi/);assert.match(edits[0],/partnerNakshatra/);assert.match(edits[0],/Computer Science at VTU/);assert.match(edits[0],/Senior Software Developer/);
+ assert.deepEqual(errors,[]);
+ console.log('PASS career wizard: legacy occupation restoration, required course, dependency reset, grouped qualification, bordered dropdowns, detail inputs, multi-qualification/course/occupation preference, mobile width, edit API payload');
+}finally{await browser.close()}

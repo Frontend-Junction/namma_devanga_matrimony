@@ -1,4 +1,3 @@
-// Mirrors the validated Batch 13 request contract. Options are fetched from PostgreSQL.
 export const sections = [
   [
     {
@@ -14,19 +13,16 @@ export const sections = [
       max: 100,
       required: true,
       min: 2,
-      other: false,
     },
     {
       key: "dateOfBirth",
       kind: "date",
       required: true,
-      other: false,
     },
     {
       key: "timeOfBirth",
       kind: "time",
       required: true,
-      other: false,
     },
     {
       key: "placeOfBirth",
@@ -34,7 +30,6 @@ export const sections = [
       max: 150,
       required: true,
       min: 1,
-      other: false,
     },
     {
       key: "gender",
@@ -54,9 +49,8 @@ export const sections = [
       key: "subCommunity",
       kind: "text",
       max: 150,
-      required: true,
+      required: false,
       min: 1,
-      other: false,
     },
     {
       key: "maritalStatus",
@@ -76,7 +70,6 @@ export const sections = [
       key: "weight",
       kind: "weight",
       required: false,
-      other: false,
     },
     {
       key: "weightUnit",
@@ -105,7 +98,6 @@ export const sections = [
       max: 120,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "nakshatra",
@@ -118,7 +110,7 @@ export const sections = [
       key: "rashi",
       kind: "master",
       group: "rashis",
-      required: false,
+      required: true,
       other: true,
     },
     {
@@ -134,7 +126,6 @@ export const sections = [
       max: 120,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "kuladevaru",
@@ -142,27 +133,26 @@ export const sections = [
       max: 150,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "eatingHabits",
       kind: "master",
       group: "eatingHabits",
-      required: false,
+      required: true,
       other: false,
     },
     {
       key: "smokingHabits",
       kind: "master",
       group: "smokingHabits",
-      required: false,
+      required: true,
       other: false,
     },
     {
       key: "drinkingHabits",
       kind: "master",
       group: "drinkingHabits",
-      required: false,
+      required: true,
       other: false,
     },
     {
@@ -186,15 +176,20 @@ export const sections = [
       max: 150,
       required: true,
       min: 1,
-      other: false,
     },
     {
       key: "aboutMe",
       kind: "text",
-      max: 1500,
+      max: 2000,
       required: true,
       min: 50,
-      other: false,
+    },
+    {
+      key: "alternateContactNumber",
+      kind: "text",
+      required: false,
+      max: 150,
+      min: 1,
     },
   ],
   [
@@ -209,7 +204,7 @@ export const sections = [
       key: "course",
       kind: "master",
       group: "courses",
-      required: false,
+      required: true,
       other: true,
       parent: "education",
     },
@@ -219,7 +214,6 @@ export const sections = [
       max: 180,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "employmentStatus",
@@ -232,16 +226,18 @@ export const sections = [
       key: "employmentSector",
       kind: "master",
       group: "employmentSectors",
-      required: false,
+      required: true,
       other: true,
     },
+    { key: "educationDetail", kind: "text", max: 180, required: false, min: 1 },
+    { key: "occupationDetail", kind: "text", max: 150, required: false, min: 1 },
+    { key: "occupationId", kind: "master", group: "occupations", required: false, other: true },
     {
       key: "occupation",
       kind: "text",
       max: 150,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "employer",
@@ -249,7 +245,6 @@ export const sections = [
       max: 150,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "workLocation",
@@ -257,13 +252,12 @@ export const sections = [
       max: 150,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "annualIncome",
       kind: "master",
       group: "incomeRanges",
-      required: false,
+      required: true,
       other: true,
     },
     {
@@ -272,7 +266,13 @@ export const sections = [
       max: 100,
       required: false,
       min: 1,
-      other: false,
+    },
+    {
+      key: "citizenshipId",
+      kind: "master",
+      required: false,
+      group: "citizenships",
+      other: true,
     },
   ],
   [
@@ -282,7 +282,6 @@ export const sections = [
       max: 100,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "fatherOccupation",
@@ -290,7 +289,6 @@ export const sections = [
       max: 120,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "motherName",
@@ -298,7 +296,6 @@ export const sections = [
       max: 100,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "motherOccupation",
@@ -306,7 +303,6 @@ export const sections = [
       max: 120,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "familyType",
@@ -321,7 +317,6 @@ export const sections = [
       max: 150,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "nativeVillage",
@@ -329,7 +324,6 @@ export const sections = [
       max: 150,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "siblings",
@@ -337,7 +331,6 @@ export const sections = [
       max: 150,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "brothersCount",
@@ -377,7 +370,20 @@ export const sections = [
       max: 1000,
       required: false,
       min: 1,
-      other: false,
+    },
+    {
+      key: "fatherBedagu",
+      kind: "text",
+      required: false,
+      max: 120,
+      min: 1,
+    },
+    {
+      key: "motherBedagu",
+      kind: "text",
+      required: false,
+      max: 120,
+      min: 1,
     },
   ],
   [
@@ -424,7 +430,6 @@ export const sections = [
       max: 150,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "partnerLocation",
@@ -432,7 +437,6 @@ export const sections = [
       max: 150,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "partnerSubCommunity",
@@ -440,7 +444,6 @@ export const sections = [
       max: 150,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "partnerExpectations",
@@ -448,7 +451,6 @@ export const sections = [
       max: 1000,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "partnerCaste",
@@ -507,13 +509,13 @@ export const sections = [
       other: true,
       parent: "partnerNativeState",
     },
+    { key: "partnerOccupations", kind: "masterList", group: "occupations", required: false, other: true },
     {
       key: "partnerOccupation",
       kind: "text",
       max: 120,
       required: false,
       min: 1,
-      other: false,
     },
     {
       key: "partnerEatingHabits",
@@ -535,6 +537,55 @@ export const sections = [
       group: "drinkingHabits",
       required: false,
       other: false,
+    },
+    {
+      key: "partnerPhysicalStatus",
+      kind: "master",
+      required: false,
+      group: "physicalStatuses",
+      other: false,
+    },
+    {
+      key: "partnerRashi",
+      kind: "master",
+      required: false,
+      group: "rashis",
+      other: true,
+    },
+    {
+      key: "partnerNakshatra",
+      kind: "master",
+      required: false,
+      group: "nakshatras",
+      other: true,
+    },
+    {
+      key: "partnerKujaDosham",
+      kind: "master",
+      required: false,
+      group: "kujaDoshamOptions",
+      other: false,
+    },
+    {
+      key: "partnerCitizenship",
+      kind: "master",
+      required: false,
+      group: "citizenships",
+      other: true,
+    },
+    {
+      key: "partnerQualifications",
+      kind: "masterList",
+      required: false,
+      group: "qualifications",
+      other: true,
+    },
+    {
+      key: "partnerCourses",
+      kind: "masterList",
+      required: false,
+      group: "courses",
+      other: true,
     },
   ],
 ];

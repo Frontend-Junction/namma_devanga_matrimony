@@ -13,6 +13,7 @@ import {
 } from "../../../constants/navigation";
 
 import { scrollToSection } from "../../../utils/scrollToSection";
+import "./MemberNavbar.css";
 
 const MemberNavbar = () => {
   const [logoutError, setLogoutError] = useState("");
@@ -37,7 +38,7 @@ const MemberNavbar = () => {
   // Close mobile navigation when switching to desktop
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(min-width: 90rem)");
+    const mediaQuery = window.matchMedia("(min-width: 1024px)");
 
     const handleResize = (event) => {
       if (event.matches) {
@@ -118,7 +119,7 @@ const MemberNavbar = () => {
     <header
       id="main-navbar"
       className="
-        fixed inset-x-0 top-0 z-50
+        member-navbar fixed inset-x-0 top-0 z-50
         w-full border-b border-border-light
         bg-white shadow-sm
       "
@@ -132,14 +133,8 @@ const MemberNavbar = () => {
 
       <div
         className="
-          mx-auto flex h-20
-          w-full max-w-[1800px]
-          items-center justify-between
-          gap-3 px-3
-          sm:gap-4 sm:px-6
-          lg:px-5
-          xl:gap-6 xl:px-8
-          2xl:px-10
+          member-navbar-inner mx-auto flex h-20
+          w-full items-center justify-between
         "
       >
         {/* Brand and Logo */}
@@ -151,20 +146,15 @@ const MemberNavbar = () => {
           }}
           onClick={handleHome}
           className="
-            flex min-w-0 flex-1
-            items-center gap-2.5
-            sm:gap-3
+            member-navbar-brand flex min-w-0 flex-1
+            items-center
           "
         >
           <div
             className="
-              flex size-10 shrink-0
+              member-navbar-logo flex shrink-0
               items-center justify-center
               rounded-xl bg-primary text-white
-              sm:size-12
-              lg:size-11
-              xl:size-13
-              2xl:size-14
             "
           >
             <HeartHandshake size={27} aria-hidden="true" />
@@ -173,12 +163,8 @@ const MemberNavbar = () => {
           <div className="min-w-0">
             <span
               className="
-                block text-sm font-bold
+                member-navbar-title block font-bold
                 leading-tight text-primary
-                sm:text-lg
-                lg:truncate lg:text-base
-                xl:text-xl
-                2xl:text-2xl
               "
             >
               Namma Devanga Matrimony
@@ -186,11 +172,7 @@ const MemberNavbar = () => {
 
             <span
               className="
-                mt-1 hidden text-[10px]
-                text-text-muted
-                sm:block
-                lg:truncate
-                xl:text-xs
+                member-navbar-tagline mt-1 text-text-muted
               "
             >
               Meaningful connections. Timeless traditions.
@@ -203,10 +185,7 @@ const MemberNavbar = () => {
         <nav
           aria-label="Member navigation"
           className="
-            hidden shrink-0 items-center
-            gap-3 2xl:flex
-            xl:gap-5
-            2xl:gap-7
+            member-navbar-desktop shrink-0 items-center
           "
         >
           {MEMBER_NAVIGATION_LINKS.map((item) => (
@@ -219,11 +198,9 @@ const MemberNavbar = () => {
               }}
               onClick={item.to === ROUTES.HOME ? handleHome : closeMobileMenu}
               className={({ isActive }) => `
-                relative whitespace-nowrap
-                py-3 text-[13px] font-semibold
+                member-navbar-link relative whitespace-nowrap
+                py-3 font-semibold
                 transition-colors
-                xl:text-sm
-                2xl:text-base
                 after:absolute
                 after:inset-x-0
                 after:bottom-1
@@ -252,16 +229,12 @@ const MemberNavbar = () => {
             type="button"
             onClick={handleLogout}
             className="
-              inline-flex shrink-0
+              member-navbar-logout inline-flex shrink-0
               items-center justify-center
               gap-2 whitespace-nowrap
               rounded-full border border-primary
-              px-3.5 py-2.5
-              text-[13px] font-semibold
-              text-primary transition-colors
+              font-semibold text-primary transition-colors
               hover:bg-primary hover:text-white
-              xl:px-5 xl:text-sm
-              2xl:px-6
             "
           >
             <LogOut size={18} aria-hidden="true" />
@@ -280,12 +253,11 @@ const MemberNavbar = () => {
           aria-expanded={isMobileMenuOpen}
           aria-controls="member-mobile-navigation"
           className="
-            flex size-10 shrink-0
+            member-navbar-toggle size-10 shrink-0
             items-center justify-center
             rounded-xl border border-border-light
             text-primary transition-colors
             hover:bg-primary-light
-            2xl:hidden
           "
         >
           {isMobileMenuOpen ? (
@@ -298,19 +270,18 @@ const MemberNavbar = () => {
 
       {/* Mobile Navigation */}
 
-      {isMobileMenuOpen && (
-        <nav
+      <nav
           id="member-mobile-navigation"
           aria-label="Mobile member navigation"
+          hidden={!isMobileMenuOpen}
           className="
-            absolute inset-x-0 top-full
+            member-navbar-mobile absolute inset-x-0 top-full
             max-h-[calc(100dvh-80px)]
             overflow-y-auto
             border-t border-border-light
             bg-white px-3 py-3
             shadow-lg
             sm:px-6
-            2xl:hidden
           "
         >
           <div className="flex flex-col gap-1.5">
@@ -360,7 +331,6 @@ const MemberNavbar = () => {
             </button>
           </div>
         </nav>
-      )}
     </header>
   );
 };

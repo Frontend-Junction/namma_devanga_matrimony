@@ -1,0 +1,475 @@
+/* Member dashboard only. Shared pages, profile modal and payment flow keep
+   their original styles. Data and all actions are still owned by MemberPages. */
+.ndm-dashboard {
+  --dash-ink: #40252f;
+  --dash-muted: #65525b;
+  --dash-rose: #f8eff2;
+  --dash-gold: #f8f0df;
+  gap: 20px;
+}
+.ndm-dashboard > .ndm-panel,
+.ndm-dashboard .ndm-dashboard-main > .ndm-panel,
+.ndm-dashboard .ndm-stat {
+  border-color: #e6ded5;
+  box-shadow: 0 4px 15px #45112606;
+  border-radius: 18px;
+}
+.ndm-dashboard .ndm-welcome {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: clamp(22px, 2.5vw, 34px);
+  border-color: #e4d6cb;
+  background: linear-gradient(112deg, #fff 48%, #fdf7f0 100%);
+}
+.ndm-dashboard .ndm-welcome::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  border-radius: 18px 18px 0 0;
+  background: linear-gradient(90deg, var(--ndm-maroon), var(--ndm-gold), var(--ndm-maroon));
+}
+.ndm-dashboard .ndm-welcome .ndm-photo {
+  width: 86px;
+  height: 86px;
+  flex: 0 0 86px;
+  border: 1px solid #dac6a5;
+  outline: 4px solid #f7eee3;
+  border-radius: 16px;
+}
+.ndm-dashboard .ndm-dashboard-identity {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.ndm-dashboard .ndm-dashboard-greeting {
+  color: var(--dash-muted);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.ndm-dashboard .ndm-welcome h2 {
+  font-weight: 800;
+  font-size: clamp(23px, 2.2vw, 30px);
+  line-height: 1.2;
+  margin: 0 0 9px;
+  overflow-wrap: anywhere;
+}
+.ndm-dashboard .ndm-dashboard-id {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  color: var(--dash-muted);
+  font-size: 13px;
+}
+.ndm-dashboard .ndm-dashboard-id strong {
+  color: var(--dash-ink);
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+.ndm-dashboard .ndm-dashboard-profile-actions {
+  align-items: stretch;
+  gap: 10px;
+}
+.ndm-dashboard .ndm-dashboard-profile-actions .ndm-btn {
+  min-height: 44px;
+  font-weight: 750;
+  text-align: center;
+}
+.ndm-dashboard .ndm-dashboard-profile-actions .ndm-btn svg {
+  flex-shrink: 0;
+}
+.ndm-dashboard .ndm-stats {
+  gap: 14px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: stretch;
+}
+.ndm-dashboard .ndm-stat {
+  min-width: 0;
+  min-height: 126px;
+  padding: 18px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  align-content: start;
+  gap: 12px;
+  position: relative;
+  background: #fff;
+}
+.ndm-dashboard .ndm-stat-membership {
+  background: linear-gradient(135deg, #fffdfa, #fbf3e5);
+  border-color: #e7d5ae;
+}
+.ndm-dashboard .ndm-stat-heading {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.ndm-dashboard .ndm-stat-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 11px;
+  background: var(--dash-rose);
+}
+.ndm-dashboard .ndm-stat-membership .ndm-stat-icon {
+  background: #f1e3c5;
+}
+.ndm-dashboard .ndm-stat-heading p {
+  color: var(--dash-ink);
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.35;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ndm-dashboard .ndm-stat-value {
+  display: block;
+  color: var(--ndm-maroon);
+  font-size: clamp(25px, 2.2vw, 31px);
+  line-height: 1.2;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ndm-dashboard .ndm-stat-membership .ndm-stat-value {
+  font-size: clamp(18px, 1.8vw, 22px);
+  line-height: 1.2;
+}
+.ndm-dashboard .ndm-dashboard-main {
+  gap: 20px;
+  align-items: stretch;
+}
+.ndm-dashboard .ndm-dashboard-main > .ndm-panel,
+.ndm-dashboard .ndm-dashboard-history {
+  padding: clamp(18px, 2vw, 26px);
+}
+.ndm-dashboard .ndm-dashboard-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(18px, 1.55vw, 21px);
+  font-weight: 800;
+  line-height: 1.3;
+  margin: 0 0 18px;
+}
+.ndm-dashboard .ndm-dashboard-heading-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  color: var(--ndm-maroon);
+  background: var(--dash-rose);
+}
+.ndm-dashboard .ndm-dashboard-membership,
+.ndm-dashboard .ndm-dashboard-discover {
+  display: flex;
+  flex-direction: column;
+}
+.ndm-dashboard .ndm-dashboard-plan {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 18px;
+  background: linear-gradient(115deg, #fbf4e7, #fffaf3);
+  border: 1px solid #ecdfc6;
+  border-radius: 12px;
+}
+.ndm-dashboard .ndm-dashboard-plan > div {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.ndm-dashboard .ndm-dashboard-plan-label {
+  margin: 0 0 4px;
+  color: var(--dash-muted);
+  font-weight: 650;
+  font-size: 12px;
+}
+.ndm-dashboard .ndm-dashboard-plan h3 {
+  margin: 0;
+  color: var(--ndm-maroon);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.ndm-dashboard .ndm-dashboard-validity {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 7px 0 0;
+  font-size: 13px;
+  color: var(--dash-muted);
+}
+.ndm-dashboard .ndm-dashboard-credits {
+  margin-top: 16px;
+  padding: 15px 16px 13px;
+  border: 1px solid #ebe4df;
+  border-radius: 12px;
+  background: #fff;
+}
+.ndm-dashboard .ndm-dashboard-credit-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ndm-dashboard .ndm-dashboard-credit-summary > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 6px;
+  min-width: 0;
+}
+.ndm-dashboard .ndm-dashboard-credit-summary > div + div {
+  border-left: 1px solid #ebe4df;
+  padding-left: 10px;
+}
+.ndm-dashboard .ndm-dashboard-credit-summary span {
+  color: var(--dash-muted);
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.ndm-dashboard .ndm-dashboard-credit-summary strong {
+  color: var(--ndm-maroon);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ndm-dashboard .ndm-dashboard-credit-caption {
+  color: var(--dash-muted);
+  font-size: 13px;
+  margin: 13px 0 0;
+}
+.ndm-dashboard .ndm-dashboard-credit-caption strong {
+  color: var(--dash-ink);
+  font-weight: 800;
+}
+.ndm-dashboard .ndm-dashboard-credits .ndm-progress {
+  height: 8px;
+  margin: 9px 0 0;
+}
+.ndm-dashboard .ndm-dashboard-plan-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--dash-muted);
+  font-weight: 650;
+  margin: 14px 0 18px;
+}
+.ndm-dashboard .ndm-dashboard-plan-note svg {
+  color: #28734c;
+  flex: 0 0 17px;
+}
+.ndm-dashboard .ndm-dashboard-membership-actions {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+}
+.ndm-dashboard .ndm-dashboard-membership-actions .ndm-btn {
+  min-width: min(100%, 220px);
+}
+.ndm-dashboard .ndm-dashboard-membership-actions .ndm-btn {
+  font-weight: 750;
+  padding-inline: 10px;
+  text-align: center;
+}
+.ndm-dashboard .ndm-dashboard-membership-actions .ndm-btn svg {
+  flex-shrink: 0;
+}
+.ndm-dashboard .ndm-dashboard-shortcuts {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 12px;
+}
+.ndm-dashboard .ndm-dashboard-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  flex: 1;
+  min-height: 80px;
+  background: #fdfbf9;
+  border: 1px solid #eadfe0;
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--ndm-maroon);
+  transition: background .16s, border-color .16s;
+}
+.ndm-dashboard .ndm-dashboard-shortcut:hover {
+  background: #fbf1f5;
+  border-color: #c998aa;
+}
+.ndm-dashboard .ndm-dashboard-shortcut:focus-visible,
+.ndm-dashboard .ndm-btn:focus-visible {
+  outline: 2px solid var(--ndm-maroon);
+  outline-offset: 3px;
+}
+.ndm-dashboard .ndm-dashboard-shortcut-icon {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  flex: 0 0 45px;
+  border-radius: 12px;
+  background: var(--dash-rose);
+}
+.ndm-dashboard .ndm-dashboard-shortcut-text {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ndm-dashboard .ndm-dashboard-shortcut-text strong {
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 800;
+}
+.ndm-dashboard .ndm-dashboard-shortcut-text small {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--dash-muted);
+}
+.ndm-dashboard .ndm-dashboard-shortcut-arrow {
+  flex: 0 0 auto;
+}
+.ndm-dashboard .ndm-dashboard-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 19px 16px;
+  min-height: 87px;
+  border: 1px dashed #e4d9d3;
+  border-radius: 12px;
+  background: #fcfaf7;
+  color: var(--dash-muted);
+}
+.ndm-dashboard .ndm-dashboard-empty > span {
+  display: grid;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 11px;
+  background: #f3e8ed;
+  color: var(--ndm-maroon);
+}
+.ndm-dashboard .ndm-dashboard-empty p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ndm-dashboard .ndm-dashboard-history .ndm-table-wrap {
+  border: 1px solid #ebe4df;
+  border-radius: 12px;
+}
+.ndm-dashboard .ndm-dashboard-history .ndm-table-wrap th {
+  font-weight: 750;
+  color: var(--dash-ink);
+}
+.ndm-dashboard .ndm-dashboard-history .ndm-table-wrap td:first-child,
+.ndm-dashboard .ndm-dashboard-history .ndm-table-wrap td:nth-child(2),
+.ndm-dashboard .ndm-dashboard-history .ndm-table-wrap td:nth-child(4) {
+  font-weight: 650;
+}
+.ndm-dashboard .ndm-dashboard-history .ndm-table-wrap tr:last-child td {
+  border-bottom: 0;
+}
+@media (max-width: 1150px) {
+  .ndm-dashboard .ndm-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ndm-dashboard .ndm-stat-membership {
+    grid-column: 1 / -1;
+    min-height: auto;
+  }
+}
+@media (max-width: 900px) {
+  .ndm-dashboard .ndm-dashboard-main {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .ndm-dashboard .ndm-welcome {
+    gap: 14px;
+  }
+  .ndm-dashboard .ndm-dashboard-identity {
+    flex-basis: 150px;
+  }
+  .ndm-dashboard .ndm-dashboard-profile-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ndm-dashboard .ndm-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .ndm-dashboard .ndm-stat {
+    padding: 14px;
+    min-height: 112px;
+    gap: 7px;
+  }
+  .ndm-dashboard .ndm-stat-membership {
+    min-height: auto;
+  }
+  .ndm-dashboard .ndm-stat-heading {
+    gap: 7px;
+    grid-template-columns: 33px minmax(0, 1fr);
+  }
+  .ndm-dashboard .ndm-stat-icon {
+    width: 33px;
+    height: 33px;
+  }
+  .ndm-dashboard .ndm-stat-heading p {
+    font-size: 12px;
+  }
+}
+@media (max-width: 450px) {
+  .ndm-dashboard .ndm-welcome .ndm-photo {
+    width: 66px;
+    height: 66px;
+    flex-basis: 66px;
+  }
+  .ndm-dashboard .ndm-dashboard-profile-actions .ndm-btn {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .ndm-dashboard .ndm-dashboard-credits {
+    padding: 12px;
+  }
+  .ndm-dashboard .ndm-dashboard-membership-actions .ndm-btn {
+    width: 100%;
+  }
+  .ndm-dashboard .ndm-dashboard-shortcut {
+    gap: 10px;
+    padding: 12px;
+  }
+  .ndm-dashboard .ndm-dashboard-shortcut-icon {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ndm-dashboard .ndm-dashboard-shortcut {
+    transition: none;
+  }
+}
