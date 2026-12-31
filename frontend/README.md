@@ -1,13 +1,11 @@
-# Namma Devanga Matrimony — frontend
-
-React, Vite, Redux Toolkit, React Router and Tailwind CSS. This frontend targets the Batch 13 Express/PostgreSQL API with the small Batch 14 contact-enquiry patch. See the package-level INTEGRATION_README.md for setup, administrator routes, validation steps and remaining backend-contract limitations.
-
+# Namma Devanga Matrimony — frontend Batch 15
+React/Vite, Redux Toolkit, React Router, Tailwind. Complete frontend replacement; requires Batch 15 backend patch and migration.
+See the root INTEGRATION_README.md for exact setup, private admin URLs, validation, and backend patch order.
 ```bash
 npm ci
 npm run dev
-npm run lint
 npm test
+npm run lint
 npm run build
 ```
-
-Copy .env.example to .env and set VITE_API_URL to your local backend. Never include server secrets in a Vite environment variable. Optional browser smoke tests: install a Playwright Chromium browser with `npx playwright install chromium`, keep Vite running and execute `npm run test:ui` (set UI_TEST_URL if needed). The browser tests use isolated test responses.
+Use .env.example for public development configuration; never put private credentials in VITE_ variables.

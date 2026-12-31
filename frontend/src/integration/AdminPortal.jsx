@@ -5,6 +5,7 @@ import {
   NavLink,
   Route,
   Routes,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -29,6 +30,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { api, query, signIn, signOut } from "../services/api";
+import { adminAuthError } from "../services/adminErrors";
 import {
   Field,
   Password,
@@ -65,37 +67,86 @@ function AdminAuth({ create = false }) {
     ready,
     error: sessionError,
   } = useSelector((s) => s.auth);
+  const location = useLocation();
+  const afterLogin =
+    location.state?.adminReturnTo === CREATE
+      ? CREATE
+      : location.pathname.toLowerCase().startsWith(ROOT.toLowerCase() + "/")
+        ? location.pathname + location.search
+        : ROOT;
   const navigate = useNavigate(),
     [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [confirmation, setConfirm] = useState(""),
+    [totp, setTotp] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [done, setDone] = useState(false);
+  const policy = useResource(!create && !member ? "/auth/admin/login-policy" : null, {
+    public: true,
+  });
+  const requiresTotp = policy.data?.requiresTotp === true;
   if (!ready) return <Loading />;
-  if (member) return <Navigate to="/dashboard" replace />;
-  if (admin && !create) return <Navigate to={ROOT} replace />;
+  async function switchAccount() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await signOut();
+      if (create) {
+        navigate(ROOT, {
+          replace: true,
+          state: { adminReturnTo: CREATE },
+        });
+      }
+    } catch {
+      setError("Unable to sign out. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submit(e) {
     e.preventDefault();
+    if (member || busy) return;
     setBusy(true);
     setError("");
     try {
       if (create) {
-        if (password !== confirmation) throw new Error("Passwords must match.");
+        if (password !== confirmation) {
+          setError("Passwords must match.");
+          return;
+        }
         await api(admin ? "/admin/accounts" : "/admin/setup", {
           method: "POST",
-          body: { email, password, confirmPassword: confirmation },
+          body: {
+            email: email.trim(),
+            password,
+            confirmPassword: confirmation,
+          },
           public: !admin,
         });
         setDone(true);
         setPassword("");
         setConfirm("");
       } else {
-        await signIn(email, password, true);
-        navigate(ROOT, { replace: true });
+        const user = await signIn(
+          email.trim(),
+          password,
+          true,
+          requiresTotp ? totp : undefined,
+        );
+        if (user?.role !== "ADMIN")
+          throw new Error(
+            "The backend did not return an administrator session.",
+          );
+        navigate(afterLogin, { replace: true });
       }
     } catch (e) {
-      setError(e.message);
+      setError(adminAuthError(e, create));
+      // Diagnostics stay out of the UI. Never log request data or credentials.
+      if (import.meta.env.DEV) {
+        console.warn("Administrator request failed", { status: e.status, code: e.code });
+      }
     } finally {
       setBusy(false);
     }
@@ -115,14 +166,32 @@ function AdminAuth({ create = false }) {
         </div>
         <h1>{create ? "Create administrator" : "Administrator login"}</h1>
         <p className="ndm-muted">
-          {create
+          {member
+            ? "You are signed in as a member. To continue, sign out and sign in with an administrator account."
+            : create
             ? admin
               ? "Create another authorized administrator."
               : "First-time local administrator setup. Server authorization is required."
             : "Sign in with your authorized administrator account."}
         </p>
-        <ErrorNotice error={error || sessionError} />
-        {done ? (
+        <ErrorNotice
+          error={error || (sessionError ? "Unable to restore your session. Please sign in again." : "")}
+        />
+        {member ? (
+          <div className="ndm-form">
+            <button
+              type="button"
+              className="ndm-btn full"
+              disabled={busy}
+              onClick={switchAccount}
+            >
+              {busy ? "Please wait…" : "Sign out & continue to administrator login"}
+            </button>
+            <Link to="/dashboard" className="ndm-link text-center">
+              Back to my dashboard
+            </Link>
+          </div>
+        ) : done ? (
           <div className="ndm-success">
             <CheckCircle2 size={44} />
             <h3>Administrator created</h3>
@@ -158,6 +227,19 @@ function AdminAuth({ create = false }) {
                 onChange={setPassword}
               />
             </Field>
+            {!create && requiresTotp && (
+              <Field label="Authenticator code" required>
+                <input
+                  required
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  value={totp}
+                  onChange={(e) => setTotp(e.target.value.replace(/\D/g, ""))}
+                />
+              </Field>
+            )}
             {create && (
               <Field label="Confirm password" required>
                 <Password
@@ -170,7 +252,11 @@ function AdminAuth({ create = false }) {
                 />
               </Field>
             )}
-            <button className="ndm-btn full" disabled={busy}>
+            <button
+              type="submit"
+              className="ndm-btn full"
+              disabled={busy || (!create && policy.loading)}
+            >
               {busy
                 ? "Please wait…"
                 : create
@@ -210,6 +296,27 @@ function AdminOverview() {
   const stats = useResource(OP + "/dashboard"),
     recent = useResource("/admin/profiles?status=PENDING&page=1&pageSize=5");
   const [detail, setDetail] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
+  const [notice, setNotice] = useState("");
+  async function refresh() {
+    setRefreshing(true);
+    setRefreshError("");
+    setNotice("");
+    try {
+      const result = await api(OP + "/dashboard/refresh", {method: "POST", body: {}});
+      if (!result.refreshed) setNotice("A statistics refresh is already running. Refresh again shortly.");
+      stats.reload();
+      recent.reload();
+    } catch (e) {
+      setRefreshError(e.message);
+      // Live profile counts remain available even if snapshot refresh is busy.
+      stats.reload();
+      recent.reload();
+    } finally {
+      setRefreshing(false);
+    }
+  }
   const m = stats.data?.metrics,
     p = m?.profiles;
   const total = p?.total || 0,
@@ -230,20 +337,19 @@ function AdminOverview() {
         </div>
         <button
           className="ndm-btn outline"
-          onClick={() => {
-            stats.reload();
-            recent.reload();
-          }}
+          onClick={refresh}
+          disabled={refreshing}
         >
-          <RefreshCw size={16} /> Refresh
+          <RefreshCw size={16} /> {refreshing ? "Refreshing…" : "Refresh"}
         </button>
       </div>
-      <ErrorNotice error={stats.error} />
+      <ErrorNotice error={stats.error || refreshError} />
+      {notice && <div className="ndm-note" role="status">{notice}</div>}
       {stats.loading && <Loading small />}
-      {!stats.loading && !stats.error && !m && (
+      {!stats.loading && !stats.error && !stats.data?.calculatedAt && (
         <div className="ndm-note">
-          Statistics snapshot is not ready yet. Run the Batch 12 membership
-          lifecycle worker to populate it.
+          Membership and payment statistics are not ready yet. Select Refresh.
+          Profile counts are current.
         </div>
       )}
       <div className="ndm-admin-stats">
@@ -269,7 +375,7 @@ function AdminOverview() {
       </div>
       {stats.data?.calculatedAt && (
         <small className="ndm-muted">
-          Statistics snapshot:{" "}
+          Membership and payment snapshot:{" "}
           {new Date(stats.data.calculatedAt).toLocaleString("en-IN", {
             timeZone: "Asia/Kolkata",
           })}
@@ -360,10 +466,11 @@ function AdminOverview() {
         <AdminProfile
           id={detail}
           onClose={() => setDetail(null)}
-          onChanged={() => {
+          onChanged={(message) => {
             recent.reload();
             stats.reload();
             setDetail(null);
+            setNotice(message);
           }}
         />
       )}
@@ -445,13 +552,14 @@ function AdminProfile({ id, onClose, onChanged }) {
     setBusy(true);
     setError("");
     try {
-      await api("/admin/profiles/" + id + "/review", {
+      const result = await api("/admin/profiles/" + id + "/review", {
         method: "PATCH",
         body: { decision, reason: reason.trim() || null },
       });
-      onChanged();
+      onChanged(result.approvalStatus === "APPROVED" ? "Profile approved successfully. The member can now sign in if their account is eligible." : "Profile rejected successfully.");
     } catch (e) {
       setError(e.message);
+      if (e.status === 409) r.reload();
     } finally {
       setBusy(false);
     }
@@ -481,9 +589,10 @@ function AdminProfile({ id, onClose, onChanged }) {
           reason: statusReason.trim(),
         },
       });
-      onChanged();
+      onChanged(status === "SUSPENDED" ? "Member account suspended." : "Member account restored.");
     } catch (e) {
       setError(e.message);
+      if (e.status === 409) r.reload();
     } finally {
       setBusy(false);
     }
@@ -584,7 +693,8 @@ function AdminProfiles({ reviews = false }) {
     [status, setStatus] = useState(reviews ? "PENDING" : "ALL"),
     [id, setId] = useState(""),
     [filter, setFilter] = useState(""),
-    [detail, setDetail] = useState(null);
+    [detail, setDetail] = useState(null),
+    [notice, setNotice] = useState("");
   const r = useResource(
     "/admin/profiles" +
       query({ status, page, pageSize: 20, matrimonyId: filter }),
@@ -592,6 +702,7 @@ function AdminProfiles({ reviews = false }) {
   return (
     <div className="ndm-admin-content ndm-stack">
       <h1>{reviews ? "Profile Reviews" : "All Profiles"}</h1>
+      {notice && <div className="ndm-success" role="status">{notice}</div>}
       <section className="ndm-panel">
         <div className="ndm-between">
           <label className="ndm-inline">
@@ -651,8 +762,10 @@ function AdminProfiles({ reviews = false }) {
         <AdminProfile
           id={detail}
           onClose={() => setDetail(null)}
-          onChanged={() => {
+          onChanged={(message) => {
             setDetail(null);
+            setPage(1);
+            setNotice(message);
             r.reload();
           }}
         />
@@ -674,7 +787,9 @@ function CursorTable({
     [typed, setTyped] = useState(""),
     [id, setId] = useState("");
   const r = useResource(
-    endpoint + query({ limit: 25, before: cursor, status, matrimonyId: id }),
+    endpoint + query({ limit: 25, before: cursor,
+      status: statusFilter.length ? status : undefined,
+      matrimonyId: withId ? id : undefined }),
   );
   // User-triggered mutations remount this table via its parent key.
   return (
@@ -722,9 +837,9 @@ function CursorTable({
       </div>
       <Resource resource={r}>
         {(d) =>
-          d.items.length ? (
+          (
             <>
-              <div className="ndm-table-wrap">
+              {d.items.length ? <div className="ndm-table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -739,9 +854,9 @@ function CursorTable({
                       <tr
                         key={
                           row.orderId ||
+                          row.requestId ||
                           row.subscriptionId ||
                           row.auditId ||
-                          row.requestId ||
                           row.enquiryId ||
                           i
                         }
@@ -763,7 +878,7 @@ function CursorTable({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div> : <Empty />}
               <div className="ndm-pagination">
                 <button
                   className="ndm-btn outline"
@@ -787,8 +902,6 @@ function CursorTable({
                 </button>
               </div>
             </>
-          ) : (
-            <Empty />
           )
         }
       </Resource>
@@ -1009,7 +1122,7 @@ function AdminMemberships() {
         <CursorTable
           endpoint={OP + "/subscriptions"}
           withId
-          statusFilter={["ACTIVE", "EXPIRED", "CANCELLED"]}
+          statusFilter={["ACTIVE", "EXPIRED", "CANCELLED", "SCHEDULED"]}
           columns={[
             ["Member", (r) => r.matrimonyId],
             ["Plan", (r) => r.planName],
@@ -1166,7 +1279,7 @@ function OrderDetail({ id, onClose }) {
             <h3>Settlement references</h3>
             {o.settlements?.length ? (
               o.settlements.map((t) => (
-                <Details key={t.settlementId} values={t} />
+                <Details key={t.settlementId + ":" + t.transactionId} values={t} />
               ))
             ) : (
               <Empty>No settlement records yet.</Empty>
@@ -1217,7 +1330,7 @@ function Audit() {
   return (
     <div className="ndm-admin-content ndm-stack">
       <h1>Audit & Activity</h1>
-      <p className="ndm-muted">Recorded membership and operational actions.</p>
+      <p className="ndm-muted">Recorded profile reviews, administrator creation, membership actions and enquiry resolution.</p>
       <CursorTable
         endpoint={OP + "/audit"}
         columns={[
@@ -1391,13 +1504,15 @@ function AdminShell() {
 export default function AdminPortal({ create = false }) {
   const { ready, member, admin } = useSelector((s) => s.auth);
   if (!ready) return <Loading />;
-  if (member) return <Navigate to="/dashboard" replace />;
+  // The two roles share one browser session. Leave the admin URL in place
+  // and require an explicit account switch, never access as a member.
+  if (member) return <AdminAuth create={create} />;
   if (
     create &&
     !admin &&
-    !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
+    (!import.meta.env.DEV || !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname))
   )
-    return <Navigate to={ROOT} replace />;
+    return <Navigate to={ROOT} replace state={{ adminReturnTo: CREATE }} />;
   if (create) return <AdminAuth create />;
   if (!admin) return <AdminAuth />;
   return <AdminShell />;

@@ -1,6 +1,9 @@
 // Browser API client: no tokens in localStorage/sessionStorage, no provider secrets.
 const BASE = (
-  import.meta.env?.VITE_API_URL || "http://localhost:5000/api/v1"
+  import.meta.env?.VITE_API_URL ||
+  (typeof window !== "undefined" && window.location.hostname === "127.0.0.1"
+    ? "http://127.0.0.1:5000/api/v1"
+    : "http://localhost:5000/api/v1")
 ).replace(/\/$/, "");
 let accessToken = null,
   currentUser = null,
@@ -58,7 +61,7 @@ async function request(
   } catch (e) {
     if (e.name === "AbortError") throw e;
     throw new ApiError(
-      "Unable to connect to the backend. Check that it is running.",
+      "Unable to connect. Please try again.",
       0,
       "NETWORK",
     );
@@ -68,11 +71,13 @@ async function request(
   try {
     json = await response.json();
   } catch {
-    throw new ApiError("Unexpected backend response.", response.status);
+    throw new ApiError("Unable to complete your request. Please try again.", response.status);
   }
   if (!response.ok || json.success === false)
     throw new ApiError(
-      json.message || json.error?.message || "Request failed.",
+      response.status >= 500
+        ? "Service temporarily unavailable. Please try again later."
+        : json.message || json.error?.message || "Request failed.",
       response.status,
       json.code || json.error?.code,
     );

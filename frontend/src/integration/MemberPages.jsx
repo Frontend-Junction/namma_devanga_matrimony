@@ -14,12 +14,15 @@ import {
   Check,
   CreditCard,
   Pencil,
-  Mail,
   Phone,
+  ArrowRight,
+  HeartHandshake,
+  History,
+  ReceiptText,
+  CalendarDays,
 } from "lucide-react";
 import { api, query } from "../services/api";
 import {
-  Field,
   ErrorNotice,
   Empty,
   Header,
@@ -34,63 +37,61 @@ import {
   date,
   title,
 } from "./shared";
-import { MasterField } from "./ProfileForm";
+import ProfileSearch from "./memberProfiles/ProfileSearch";
+import ProfileCard from "./memberProfiles/ProfileCard";
+import MemberProfileDetail from "./memberProfiles/MemberProfileDetail";
+import "./memberProfiles/member-profiles.css";
+import "./dashboard.css";
 const SIZE = 12;
-function Stat({ label, value, icon: Icon, children }) {
+function Stat({ label, value, icon: Icon, membership = false }) {
   return (
-    <div className="ndm-panel ndm-stat">
-      <div className="ndm-stat-icon">{Icon && <Icon size={22} />}</div>
-      <div>
+    <div className={"ndm-panel ndm-stat" + (membership ? " ndm-stat-membership" : "")}>
+      <div className="ndm-stat-heading">
+        <span className="ndm-stat-icon"><Icon size={21} aria-hidden="true" /></span>
         <p>{label}</p>
-        <strong>{value ?? "—"}</strong>
-        {children}
       </div>
+      <strong className="ndm-stat-value">{value ?? "—"}</strong>
     </div>
   );
 }
-function ProfileDetail({ id, own = false, onClose }) {
-  const r = useResource(
-      own ? "/members/me/profile" : "/members/profiles/" + id,
-    ),
-    [contacts, setContacts] = useState(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  async function reveal() {
-    if (
-      !confirm(
-        "Unlock this member’s phone and email? A first unlock for this profile uses one contact credit.",
-      )
-    )
-      return;
-    setBusy(true);
-    setError("");
-    try {
-      setContacts(
-        await api("/members/profiles/" + id + "/contact", {
-          method: "POST",
-          body: {},
-        }),
-      );
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+function DashboardHeading({ icon: Icon, children }) {
   return (
-    <Modal title={own ? "My biodata" : "Member biodata"} onClose={onClose}>
+    <h2 className="ndm-dashboard-heading">
+      <span className="ndm-dashboard-heading-icon"><Icon size={20} aria-hidden="true" /></span>
+      {children}
+    </h2>
+  );
+}
+function DashboardEmpty({ icon: Icon, children }) {
+  return (
+    <div className="ndm-dashboard-empty">
+      <span><Icon size={24} aria-hidden="true" /></span>
+      <p>{children}</p>
+    </div>
+  );
+}
+function DashboardShortcut({ to, icon: Icon, children, description }) {
+  return (
+    <Link className="ndm-dashboard-shortcut" to={to}>
+      <span className="ndm-dashboard-shortcut-icon"><Icon size={22} aria-hidden="true" /></span>
+      <span className="ndm-dashboard-shortcut-text">
+        <strong>{children}</strong>
+        <small>{description}</small>
+      </span>
+      <ArrowRight className="ndm-dashboard-shortcut-arrow" size={19} aria-hidden="true" />
+    </Link>
+  );
+}
+function ProfileDetail({ onClose }) {
+  const r = useResource("/members/me/profile");
+  return (
+    <Modal title="My biodata" onClose={onClose}>
       <Resource resource={r}>
         {(p) => (
           <>
             <div className="ndm-detail-head">
               <div className="ndm-gallery">
-                {(p.photos || []).map((ph) => (
-                  <Photo
-                    key={ph.photoId}
-                    url={ph.url}
-                    alt={p.fullName || p.values?.fullName}
-                  />
-                ))}
+                {(p.photos || []).map((ph) => <Photo key={ph.photoId} url={ph.url} alt={p.values?.fullName || p.fullName}/>)}
               </div>
               <div>
                 <h2>{p.fullName || p.values?.fullName}</h2>
@@ -98,60 +99,7 @@ function ProfileDetail({ id, own = false, onClose }) {
                 {p.approvalStatus && <Badge value={p.approvalStatus} />}
               </div>
             </div>
-            <Details
-              values={p.values || p}
-              labels={p.labels}
-              exclude={
-                own
-                  ? ["consent"]
-                  : [
-                      "primaryPhoto",
-                      "photos",
-                      "contactSharingEnabled",
-                      "matrimonyId",
-                      "fullName",
-                      "heightInches",
-                    ]
-              }
-            />
-            {!own && (
-              <div className="ndm-panel compact">
-                <h3>Contact details</h3>
-                <ErrorNotice error={error} />
-                {contacts ? (
-                  <>
-                    <p>
-                      <Phone size={16} /> {contacts.contacts.mobile}
-                    </p>
-                    <p>
-                      <Mail size={16} /> {contacts.contacts.email}
-                    </p>
-                    <p>
-                      {contacts.usage.contacts.remaining} contact credits
-                      remaining
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="ndm-muted">
-                      {p.contactSharingEnabled
-                        ? "Membership contact credits are required to unlock phone and email."
-                        : "This member has disabled contact sharing."}
-                    </p>
-                    <button
-                      className="ndm-btn"
-                      disabled={busy || !p.contactSharingEnabled}
-                      onClick={reveal}
-                    >
-                      {busy ? "Checking…" : "View phone & email"}
-                    </button>
-                    <Link className="ndm-link ml-3" to="/membership-plans">
-                      Membership plans
-                    </Link>
-                  </>
-                )}
-              </div>
-            )}
+            <Details values={p.values || p} labels={p.labels} exclude={["consent"]}/>
           </>
         )}
       </Resource>
@@ -173,21 +121,6 @@ function Dashboard() {
     [busy, setBusy] = useState(false);
   const member = useSelector((s) => s.auth.member);
   const m = membership.data;
-  async function sharing() {
-    setBusy(true);
-    setError("");
-    try {
-      await api("/members/membership/contact-sharing", {
-        method: "PUT",
-        body: { enabled: !m.contactSharingEnabled },
-      });
-      membership.reload();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
   async function close(reason) {
     if (
       !confirm(
@@ -216,7 +149,7 @@ function Dashboard() {
         title="My Dashboard"
         description="Manage your biodata and matrimonial journey."
       />
-      <div className="ndm-page ndm-stack">
+      <div className="ndm-page ndm-stack ndm-dashboard">
         <Resource resource={own}>
           {(p) => (
             <div className="ndm-panel ndm-welcome">
@@ -225,15 +158,15 @@ function Dashboard() {
                   p.photos?.find((x) => x.isPrimary)?.url || p.photos?.[0]?.url
                 }
               />
-              <div className="grow">
-                <p className="ndm-muted">Welcome back</p>
+              <div className="ndm-dashboard-identity">
+                <p className="ndm-dashboard-greeting">Welcome back</p>
                 <h2>{p.values.fullName || member?.fullName}</h2>
-                <p>
-                  Matrimony ID: <strong>{p.matrimonyId}</strong> ·{" "}
+                <div className="ndm-dashboard-id">
+                  <span>Matrimony ID: <strong>{p.matrimonyId}</strong></span>
                   <Badge value={p.approvalStatus} />
-                </p>
+                </div>
               </div>
-              <div className="ndm-inline">
+              <div className="ndm-inline ndm-dashboard-profile-actions">
                 <button
                   className="ndm-btn outline"
                   onClick={() => setShow(true)}
@@ -252,6 +185,7 @@ function Dashboard() {
             label="Membership"
             value={m?.plan?.displayName}
             icon={CreditCard}
+            membership
           />
           <Stat
             label="Contacts viewed"
@@ -270,77 +204,77 @@ function Dashboard() {
             icon={Send}
           />
         </div>
-        <div className="ndm-two">
-          <div className="ndm-panel">
-            <h2>Membership details</h2>
+        <div className="ndm-two ndm-dashboard-main">
+          <section className="ndm-panel ndm-dashboard-membership">
+            <DashboardHeading icon={CreditCard}>Membership details</DashboardHeading>
             <Resource resource={membership}>
               {(v) => (
                 <>
-                  <Badge value={v.status} />
-                  <p>
-                    {v.plan.displayName} · {v.plan.validityLabel}
-                  </p>
-                  <p>
-                    {v.usage.contacts.used} of {v.usage.contacts.limit} contact
-                    credits used
-                  </p>
-                  <div className="ndm-progress">
-                    <span
-                      style={{
-                        width:
-                          (v.usage.contacts.limit
-                            ? Math.min(
-                                100,
-                                (100 * v.usage.contacts.used) /
-                                  v.usage.contacts.limit,
-                              )
-                            : 0) + "%",
-                      }}
-                    />
+                  <div className="ndm-dashboard-plan">
+                    <div>
+                      <p className="ndm-dashboard-plan-label">Your current plan</p>
+                      <h3>{v.plan.displayName}</h3>
+                      {v.plan.validityLabel && v.plan.validityLabel.toLowerCase() !== v.plan.displayName.toLowerCase() && (
+                        <p className="ndm-dashboard-validity"><CalendarDays size={15} aria-hidden="true" /> {v.plan.validityLabel}</p>
+                      )}
+                    </div>
+                    <Badge value={v.status} />
                   </div>
-                  <p className="ndm-muted">
+                  <div className="ndm-dashboard-credits">
+                    <div className="ndm-dashboard-credit-summary">
+                      <div><span>Contacts viewed</span><strong>{v.usage.contacts.used}</strong></div>
+                      <div><span>Contacts remaining</span><strong>{v.usage.contacts.remaining}</strong></div>
+                      <div><span>Total credits</span><strong>{v.usage.contacts.limit}</strong></div>
+                    </div>
+                    <p className="ndm-dashboard-credit-caption">
+                      <strong>{v.usage.contacts.used} of {v.usage.contacts.limit}</strong> contact credits used
+                    </p>
+                    <div className="ndm-progress" aria-hidden="true">
+                      <span
+                        style={{
+                          width:
+                            (v.usage.contacts.limit
+                              ? Math.min(
+                                  100,
+                                  (100 * v.usage.contacts.used) /
+                                    v.usage.contacts.limit,
+                                )
+                              : 0) + "%",
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <p className="ndm-dashboard-plan-note">
+                    <Check size={17} aria-hidden="true" />
                     {v.endsAt
                       ? "Expires " + date(v.endsAt)
                       : v.status === "FREE"
                         ? "Unlimited profile visits and interests"
                         : "No calendar expiry"}
                   </p>
-                  <Link className="ndm-btn" to="/membership-plans">
-                    View membership plans
-                  </Link>
-                  <div className="mt-4">
-                    <button
-                      className="ndm-btn outline"
-                      disabled={busy}
-                      onClick={sharing}
-                    >
-                      {v.contactSharingEnabled
-                        ? "Disable contact sharing"
-                        : "Enable contact sharing"}
-                    </button>
+                  <div className="ndm-dashboard-membership-actions">
+                    <Link className="ndm-btn" to="/membership-plans">
+                      View membership plans <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
                   </div>
                 </>
               )}
             </Resource>
-          </div>
-          <div className="ndm-panel">
-            <h2>Discover your matches</h2>
-            <p>
-              Find profiles using your partner preferences, browse approved
-              members or view incoming interests.
-            </p>
-            <div className="ndm-stack">
-              <Link className="ndm-btn outline" to="/dashboard/matches">
+          </section>
+          <section className="ndm-panel ndm-dashboard-discover">
+            <DashboardHeading icon={HeartHandshake}>Discover your matches</DashboardHeading>
+            <div className="ndm-dashboard-shortcuts">
+              <DashboardShortcut to="/dashboard/matches" icon={HeartHandshake} description="Profiles based on your partner preferences">
                 My matches
-              </Link>
-              <Link className="ndm-btn outline" to="/dashboard/browse-profiles">
+              </DashboardShortcut>
+              <DashboardShortcut to="/dashboard/browse-profiles" icon={Search} description="Explore approved member profiles">
                 Browse profiles
-              </Link>
-              <Link className="ndm-btn outline" to="/dashboard/interests">
+              </DashboardShortcut>
+              <DashboardShortcut to="/dashboard/interests" icon={Send} description="Review interests received and sent">
                 View interests
-              </Link>
+              </DashboardShortcut>
             </div>
-          </div>
+          </section>
         </div>
         <ErrorNotice error={error || favorites.error || interests.error} />
         {message && (
@@ -348,8 +282,8 @@ function Dashboard() {
             {message}
           </p>
         )}
-        <section className="ndm-panel">
-          <h2>Membership history</h2>
+        <section className="ndm-panel ndm-dashboard-history">
+          <DashboardHeading icon={History}>Membership history</DashboardHeading>
           <Resource resource={history}>
             {(v) =>
               v.subscriptions.length ? (
@@ -384,7 +318,7 @@ function Dashboard() {
                   </table>
                 </div>
               ) : (
-                <Empty>No paid subscriptions yet.</Empty>
+                <DashboardEmpty icon={History}>No paid subscriptions yet.</DashboardEmpty>
               )
             }
           </Resource>
@@ -419,314 +353,10 @@ function Dashboard() {
             )}
           </Resource>
         </section>
-        <PaymentHistory />
-        {show && <ProfileDetail own onClose={() => setShow(false)} />}
+        <PaymentHistory dashboard />
+        {show && <ProfileDetail onClose={() => setShow(false)} />}
       </div>
     </>
-  );
-}
-const searchFields = [
-  ["profileFor", "profileCreators"],
-  ["gender", "genders"],
-  ["caste", "castes"],
-  ["maritalStatus", "maritalStatuses"],
-  ["motherTongue", "languages"],
-  ["nakshatra", "nakshatras"],
-  ["education", "qualifications"],
-  ["course", "courses", "education"],
-  ["employmentStatus", "employmentStatuses"],
-  ["annualIncome", "incomeRanges"],
-  ["nativeState", "states"],
-  ["nativeDistrict", "districts", "nativeState"],
-].map(([key, group, parent]) => ({
-  key,
-  group,
-  parent,
-  other: key !== "gender",
-}));
-function SearchForm({ onSearch, onId, onReset, initial }) {
-  const masters = useResource("/masters", { public: true }),
-    saved = useResource("/members/me/saved-search");
-  const [values, setValues] = useState(initial || {}),
-    [id, setId] = useState(""),
-    [save, setSave] = useState(true),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  function update(key, value) {
-    setValues((v) => {
-      const n = { ...v, [key]: value };
-      if (!key.endsWith("Other")) delete n[key + "Other"];
-      for (const f of searchFields)
-        if (f.parent === key) {
-          delete n[f.key];
-          delete n[f.key + "Other"];
-        }
-      if (key === "ageMin") delete n.ageMax;
-      if (key === "heightMin") delete n.heightMax;
-      return n;
-    });
-  }
-  function submit(e) {
-    e.preventDefault();
-    setError("");
-    onSearch(
-      Object.fromEntries(
-        Object.entries(values).filter(([, v]) => v !== "" && v != null),
-      ),
-      save,
-    );
-  }
-  async function clear() {
-    setBusy(true);
-    setError("");
-    try {
-      await api("/members/me/saved-search", { method: "DELETE" });
-      setValues({});
-      saved.reload();
-      onReset();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="ndm-panel ndm-search">
-      <h2>Find your preferred match</h2>
-      <form
-        className="ndm-inline"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onId(id.trim().toUpperCase());
-        }}
-      >
-        <Field label="Search by Matrimony ID">
-          <input
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-            pattern="[Nn][Dd][Mm][0-9]{8,19}"
-            required
-            placeholder="NDM00000001"
-          />
-        </Field>
-        <button className="ndm-btn">
-          <Search size={16} /> Search ID
-        </button>
-      </form>
-      <hr />
-      <Resource resource={masters}>
-        {(m) => (
-          <form className="ndm-stack" onSubmit={submit}>
-            <div className="ndm-search-grid">
-              {[
-                {
-                  key: "ageMin",
-                  group: "ageOptions",
-                  valueMode: "numeric",
-                  numericOnly: true,
-                },
-                {
-                  key: "ageMax",
-                  group: "ageOptions",
-                  valueMode: "numeric",
-                  numericOnly: true,
-                  rangeMin: "ageMin",
-                },
-                { key: "heightMin", group: "heightOptions", numericOnly: true },
-                {
-                  key: "heightMax",
-                  group: "heightOptions",
-                  numericOnly: true,
-                  rangeMin: "heightMin",
-                },
-                ...searchFields,
-              ].map((spec) => (
-                <MasterField
-                  key={spec.key}
-                  spec={spec}
-                  values={values}
-                  update={update}
-                  masters={m}
-                  optional
-                  search
-                />
-              ))}
-              <Field label="Sub-caste / community">
-                <input
-                  maxLength={150}
-                  value={values.subCommunity || ""}
-                  onChange={(e) => update("subCommunity", e.target.value)}
-                  placeholder="Any"
-                />
-              </Field>
-            </div>
-            <div className="ndm-inline">
-              <label className="ndm-check">
-                <input
-                  type="checkbox"
-                  checked={save}
-                  onChange={(e) => setSave(e.target.checked)}
-                />{" "}
-                Save these search preferences
-              </label>
-              <button className="ndm-btn">
-                <Search size={16} /> Search profiles
-              </button>
-              <button
-                type="button"
-                className="ndm-btn outline"
-                onClick={() => {
-                  setValues({});
-                  onReset();
-                }}
-              >
-                Reset
-              </button>
-              {saved.data?.updatedAt && (
-                <>
-                  <button
-                    type="button"
-                    className="ndm-btn outline"
-                    onClick={() => {
-                      setValues(saved.data.criteria);
-                      onSearch(saved.data.criteria, false);
-                    }}
-                  >
-                    Use saved search
-                  </button>
-                  <button
-                    type="button"
-                    className="ndm-link"
-                    disabled={busy}
-                    onClick={clear}
-                  >
-                    Delete saved search
-                  </button>
-                </>
-              )}
-            </div>
-            <ErrorNotice error={error || saved.error} />
-          </form>
-        )}
-      </Resource>
-    </div>
-  );
-}
-function ProfileCard({
-  candidate,
-  relationship,
-  onDetail,
-  onChange,
-  interestRecord,
-}) {
-  const p = candidate?.profile ?? candidate,
-    available = candidate?.available !== false,
-    id = candidate.matrimonyId || p?.matrimonyId;
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const rel = relationship || candidate;
-  const fav = rel.isFavorite === true,
-    interest = interestRecord || rel.interest;
-  async function change(path, method, body) {
-    setBusy(true);
-    setError("");
-    try {
-      await api(path, { method, body });
-      onChange();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <article className="ndm-panel ndm-profile-card">
-      <div className="ndm-profile-top">
-        <Photo url={available ? p?.primaryPhoto?.url : null} />
-        <div className="grow">
-          <h3>{available ? p?.fullName : "Profile unavailable"}</h3>
-          <p>{id}</p>
-          {available && (
-            <small>
-              {p?.age} years · {p?.height || "—"}
-            </small>
-          )}
-        </div>
-        <button
-          className={"ndm-heart " + (fav ? "selected" : "")}
-          disabled={busy || (!available && !fav)}
-          aria-label={fav ? "Remove favorite" : "Add favorite"}
-          onClick={() =>
-            change("/members/favorites/" + id, fav ? "DELETE" : "PUT")
-          }
-        >
-          <Heart size={22} fill={fav ? "currentColor" : "none"} />
-        </button>
-      </div>
-      {available && (
-        <dl className="ndm-card-details">
-          {[
-            ["Caste", p.caste],
-            ["City", p.currentCity],
-            ["Qualification", p.education],
-            ["Occupation", p.occupation],
-          ].map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v || "—"}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {interest && (
-        <p>
-          <Badge value={interest.status} />{" "}
-          <small>{title(interest.direction)}</small>
-        </p>
-      )}
-      <ErrorNotice error={error} />
-      <div className="ndm-card-actions">
-        {available && (
-          <button className="ndm-btn outline" onClick={() => onDetail(id)}>
-            <Eye size={17} /> View profile
-          </button>
-        )}
-        {!interest && available && (
-          <button
-            disabled={busy}
-            className="ndm-btn"
-            onClick={() =>
-              change("/members/interests", "POST", { matrimonyId: id })
-            }
-          >
-            <Send size={17} /> Send interest
-          </button>
-        )}
-        {interestRecord &&
-          [
-            ["canAccept", "ACCEPT"],
-            ["canReject", "REJECT"],
-            ["canWithdraw", "WITHDRAW"],
-          ]
-            .filter(([k]) => interestRecord[k])
-            .map(([, action]) => (
-              <button
-                key={action}
-                disabled={busy}
-                className={"ndm-btn " + (action === "ACCEPT" ? "" : "outline")}
-                onClick={() =>
-                  change(
-                    "/members/interests/" + interestRecord.interestId,
-                    "PATCH",
-                    { action },
-                  )
-                }
-              >
-                {title(action)}
-              </button>
-            ))}
-      </div>
-    </article>
   );
 }
 function Listing({ mode }) {
@@ -736,6 +366,7 @@ function Listing({ mode }) {
     [status, setStatus] = useState("ALL"),
     [selected, setSelected] = useState(null),
     [save, setSave] = useState(false);
+  const saved = useResource(mode === "browse" ? "/members/me/saved-search" : null);
   const listing = useResource(
     mode === "browse"
       ? criteria
@@ -750,6 +381,11 @@ function Listing({ mode }) {
       ? { method: "POST", body: { criteria, page, pageSize: SIZE, save } }
       : undefined,
   );
+  const reloadSaved = saved.reload;
+  useEffect(() => {
+    if (mode === "browse" && save && listing.data) reloadSaved();
+  }, [mode, save, listing.data, reloadSaved]);
+  const appliedCount = criteria ? Object.keys(criteria).filter(k=>!k.endsWith("Other")&&!["ageMin","ageMax","heightMin","heightMax"].includes(k)).length + Number(Boolean(criteria.ageMin||criteria.ageMax)) + Number(Boolean(criteria.heightMin||criteria.heightMax)) : 0;
   const records =
     listing.data?.profiles ||
     listing.data?.favorites ||
@@ -777,9 +413,12 @@ function Listing({ mode }) {
         title={mode === "browse" ? "Browse Profiles" : title(mode)}
         description={descriptions[mode]}
       />
-      <div className="ndm-page ndm-stack">
+      <div className="ndm-page ndm-stack ndm-member-listing">
         {mode === "browse" && (
-          <SearchForm
+          <ProfileSearch
+            saved={saved}
+            searching={listing.loading}
+            appliedCount={appliedCount}
             onSearch={(v, s) => {
               setPage(1);
               setCriteria(v);
@@ -787,7 +426,7 @@ function Listing({ mode }) {
               if (JSON.stringify(v) === JSON.stringify(criteria) && save === s)
                 listing.reload();
             }}
-            onId={setSelected}
+            onId={id=>setSelected({id,fromId:true})}
             onReset={() => {
               setCriteria(null);
               setPage(1);
@@ -821,7 +460,7 @@ function Listing({ mode }) {
             >
               {["ALL", "PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"].map(
                 (s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>{s === "ACCEPTED" ? "Approved" : title(s.toLowerCase())}</option>
                 ),
               )}
             </select>
@@ -830,23 +469,25 @@ function Listing({ mode }) {
         <Resource resource={listing}>
           {(data) => (
             <>
-              <div className="ndm-between">
-                <strong>
-                  {data.total} {mode === "interests" ? "interests" : "profiles"}
-                </strong>
-                <button className="ndm-link" onClick={listing.reload}>
+              <div className="ndm-between ndm-member-results-heading">
+                <div>
+                  <h2>{mode === "browse" ? "Search results" : mode === "matches" ? "Your matches" : mode === "favorites" ? "Your favorites" : "Your interests"}</h2>
+                  <p>{data.total} {mode === "interests" ? "interests" : "profiles"}{mode === "browse" ? " found" : ""}</p>
+                </div>
+                <button className="ndm-btn outline small" onClick={()=>{listing.reload(); relations.reload();}}>
                   Refresh
                 </button>
               </div>
               {relations.error && <ErrorNotice error={relations.error} />}
-              <div className="ndm-profiles">
+              <div className="ndm-member-cards">
                 {records.map((r) => (
                   <ProfileCard
                     key={r.interestId || r.matrimonyId}
                     candidate={r}
                     relationship={relationById[r.matrimonyId]}
+                    relationshipPending={mode==="browse" && (relations.loading || !!relations.error)}
                     interestRecord={mode === "interests" ? r : undefined}
-                    onDetail={setSelected}
+                    onDetail={id=>setSelected({id,fromId:false})}
                     onChange={() => {
                       listing.reload();
                       relations.reload();
@@ -870,7 +511,7 @@ function Listing({ mode }) {
           )}
         </Resource>
         {selected && (
-          <ProfileDetail id={selected} onClose={() => setSelected(null)} />
+          <MemberProfileDetail key={selected.id} id={selected.id} fromId={selected.fromId} onClose={() => setSelected(null)} />
         )}
       </div>
     </>
@@ -1047,13 +688,15 @@ function Plans() {
     </>
   );
 }
-function PaymentHistory() {
+function PaymentHistory({ dashboard = false }) {
   const [cursor, setCursor] = useState(null),
     [trail, setTrail] = useState([]);
   const r = useResource("/payments/orders" + query({ pageSize: 10, cursor }));
   return (
-    <section className="ndm-panel">
-      <h2>Payment history</h2>
+    <section className={"ndm-panel" + (dashboard ? " ndm-dashboard-history" : "")}>
+      {dashboard ? (
+        <DashboardHeading icon={ReceiptText}>Payment history</DashboardHeading>
+      ) : <h2>Payment history</h2>}
       <Resource resource={r}>
         {(d) =>
           d.orders.length ? (
@@ -1115,7 +758,9 @@ function PaymentHistory() {
               </div>
             </>
           ) : (
-            <Empty>No payment transactions yet.</Empty>
+            dashboard ? (
+              <DashboardEmpty icon={ReceiptText}>No payment transactions yet.</DashboardEmpty>
+            ) : <Empty>No payment transactions yet.</Empty>
           )
         }
       </Resource>

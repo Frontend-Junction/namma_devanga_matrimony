@@ -112,7 +112,7 @@ export function useResource(path, options) {
       })
       .catch((e) => {
         if (!c.signal.aborted)
-          setResult({ requestKey, data: null, error: e.message });
+          setResult({ requestKey, data: null, error: e.message, errorCode: e.code, errorStatus: e.status });
       });
     return () => c.abort();
   }, [path, key, requestKey]);
@@ -120,6 +120,8 @@ export function useResource(path, options) {
   return {
     data: result?.requestKey === requestKey ? result.data : null,
     error: result?.requestKey === requestKey ? result.error : "",
+    errorCode: result?.requestKey === requestKey ? result.errorCode : undefined,
+    errorStatus: result?.requestKey === requestKey ? result.errorStatus : undefined,
     loading: !!path && result?.requestKey !== requestKey,
     reload,
   };
@@ -188,7 +190,7 @@ export function Photo({ url, alt = "Profile photo", className = "" }) {
     </span>
   );
 }
-export function Modal({ title: heading, onClose, children }) {
+export function Modal({ title: heading, onClose, children, className = "" }) {
   const ref = useRef(null),
     id = useId();
   useEffect(() => {
@@ -201,7 +203,7 @@ export function Modal({ title: heading, onClose, children }) {
   return (
     <dialog
       ref={ref}
-      className="ndm-dialog"
+      className={"ndm-dialog " + className}
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
@@ -248,6 +250,8 @@ export function Details({ values, labels = {}, exclude = [] }) {
         .filter(
           ([k, v]) =>
             !exclude.includes(k) &&
+            !(k==="occupationId"&&values.occupation) &&
+            !(k==="partnerOccupation"&&values.partnerOccupations?.length) &&
             !k.endsWith("Other") &&
             v !== null &&
             v !== "" &&
@@ -255,7 +259,7 @@ export function Details({ values, labels = {}, exclude = [] }) {
         )
         .map(([k, v]) => (
           <div key={k}>
-            <dt>{title(k)}</dt>
+            <dt>{({educationDetail:"Education in Detail",occupationDetail:"Occupation in Detail"})[k] || title(k)}</dt>
             <dd>
               {values[k + "Other"] ||
                 labels[k] ||
@@ -263,6 +267,10 @@ export function Details({ values, labels = {}, exclude = [] }) {
             </dd>
           </div>
         ))}
+      {["partnerQualifications","partnerCourses","partnerOccupations"].filter(k=>!exclude.includes(k)&&values?.[k]?.length).map(k=><div key={k}>
+        <dt>{{partnerQualifications:"Preferred qualifications",partnerCourses:"Preferred courses",partnerOccupations:"Preferred occupations"}[k]}</dt>
+        <dd>{[...(labels[k]||[]).filter(Boolean),values[k+"Other"]].filter(Boolean).join(", ")}</dd>
+      </div>)}
       {Array.isArray(values?.languages) && (
         <div>
           <dt>Languages</dt>

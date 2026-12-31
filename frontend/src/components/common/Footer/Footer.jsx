@@ -38,15 +38,16 @@ const Footer = () => {
   const handleNavigation = (sectionId) => {
     dispatch(setActiveSection(sectionId));
 
-    if (location.pathname !== "/") {
-      navigate("/", {
-        state: { sectionId },
-      });
-
+    const hash = `#${encodeURIComponent(sectionId)}`;
+    if (location.pathname === "/" && window.location.hash === hash) {
+      scrollToSection(sectionId, { behavior: "instant" });
       return;
     }
-
-    scrollToSection(sectionId);
+    navigate({
+      pathname: "/",
+      search: location.pathname === "/" ? location.search : "",
+      hash,
+    }, { preventScrollReset: true });
   };
 
   // Social media links
