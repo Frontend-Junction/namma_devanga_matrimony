@@ -35,10 +35,10 @@ test("relationship batch query accepts up to 50 canonical IDs, deduplicates",()=
 });
 test("matches with no preferences retain eligibility and default gender",()=>{
  const out=repository.buildMatch(viewer,"production",{own_gender:"MALE_GROOM"});
- assert.deepEqual(out.args,["42","production","FEMALE_BRIDE"]);assert.deepEqual(out.fields,[]);
- for(const x of ["p.profile_id<>$1","approval_status='APPROVED'","account_status='ACTIVE'","email_verification_mode='SMTP'","mobile_verification_mode='SMS'","18 years","g.code=$3"])assert.ok(out.where.includes(x),x);
+ assert.deepEqual(out.args,["42","production"]);assert.deepEqual(out.fields,[]);
+ for(const x of ["p.profile_id<>$1","approval_status='APPROVED'","account_status='ACTIVE'","email_verification_mode='SMTP'","mobile_verification_mode='SMS'","18 years","member_discovery_gender($1::bigint)"])assert.ok(out.where.includes(x),x);
  assert.equal(repository.buildMatch(viewer,"development",{own_gender:"FEMALE_BRIDE"}).gender,"MALE_GROOM");
- assert.equal(repository.buildMatch(viewer,"development",{own_gender:"OTHER"}).gender,null);
+ assert.equal(repository.buildMatch(viewer,"development",{own_gender:"OTHER"}).gender,"OTHER");
 });
 test("matches translate all structured and text partner preferences into bound predicates",()=>{
  const pref={own_gender:"MALE_GROOM",age_min:23,age_max:29,height_min:55,height_max:63,
@@ -50,10 +50,18 @@ test("matches translate all structured and text partner preferences into bound p
    partner_sub_community:"Example",partner_education:"B.E.",partner_location:"Bengaluru",
    partner_occupation:"Engineer",partner_expectations:"Do not filter narrative"};
  const {where,args,fields}=repository.buildMatch(viewer,"development",pref);
- for(const x of ["make_interval","h.numeric_value>=","h.numeric_value<=","e.education_id=","e.education_other","p.caste_id=","p.marital_status_id=","p.mother_tongue_id=","e.employment_status_id=","e.annual_income_id=","p.native_state_id=","p.native_district_id=","e.employment_sector_id=","e.employment_sector_other","p.eating_habits_id=","p.smoking_habits_id=","p.drinking_habits_id=","p.sub_community","e.occupation","e.work_location"])assert.ok(where.includes(x),x);
+ for(const x of ["make_interval","h.numeric_value>=","h.numeric_value<=","e.education_id=wanted.id","e.education_other","p.caste_id=","p.marital_status_id=","p.mother_tongue_id=","e.employment_status_id=","e.annual_income_id=","p.native_state_id=","p.native_district_id=","e.employment_sector_id=","e.employment_sector_other","p.eating_habits_id=","p.smoking_habits_id=","p.drinking_habits_id=","p.sub_community","e.occupation","e.work_location"])assert.ok(where.includes(x),x);
  assert.ok(args.includes("Other degree"));assert.ok(args.includes("Bengaluru"));
  assert.ok(!args.includes(pref.partner_expectations));assert.ok(!fields.includes("partnerExpectations"));
  assert.equal(fields.length,20);
+});
+test("Raashi and Nakshatra are applied to automatic matches",()=>{
+ const out=repository.buildMatch(viewer,"development",{own_gender:"OTHER",partner_rashi_id:4,partner_nakshatra_id:7});
+ assert.ok(out.fields.includes("rashi"));
+ assert.ok(out.fields.includes("nakshatra"));
+ assert.match(out.where,/p\.rashi_id=/);
+ assert.match(out.where,/p\.nakshatra_id=/);
+ assert.deepEqual(out.args,["42","development",4,7]);
 });
 test("text preference values are never interpolated into SQL",()=>{
  const x="x' OR 1=1 --";
@@ -70,7 +78,7 @@ test("matches read own partner preferences, count and paginate safe profile summ
  const db={query:async(q,a)=>{calls.push({q,a});return {rows:calls.length===1?[{own_gender:"MALE_GROOM",age_min:23}]:calls.length===2?[{total:"1"}]:[{matrimony_id:candidate,full_name:"Fictional",email:"hidden",is_favorite:true,interest_id:"8",sender_profile_id:"42",interest_status:"PENDING"}]};}};
  const result=await repository.listMatches(db,viewer,"development",{page:2,pageSize:10});
  assert.deepEqual(calls[0].a,["42"]);assert.match(calls[0].q,/member_partner_preferences/);
- assert.deepEqual(calls[2].a,["42","development",23,"FEMALE_BRIDE",10,10]);
+ assert.deepEqual(calls[2].a,["42","development",23,10,10]);
  assert.equal(result.total,1);assert.equal(result.profiles[0].isFavorite,true);
  assert.equal(result.profiles[0].interest.direction,"SENT");assert.equal(result.profiles[0].email,undefined);
 });
@@ -219,4 +227,32 @@ test("existing per-interest events remain durable; Batch 13 groups delivery with
 test("new router stays within previous member authentication boundary",()=>{
  const routes=readFileSync(new URL("../src/modules/members/member.routes.js",import.meta.url),"utf8");
  assert.ok(routes.indexOf("router.use(requireAuth,requireMember)")<routes.indexOf("router.use(socialRoutes)"));
+});
+
+
+test("migration 022 preserves withdrawn attempts with new identity and current unordered pair uniqueness",()=>{
+ const sql=readFileSync(new URL("../database/migrations/devanga/022_resend_withdrawn_interest.sql",import.meta.url),"utf8");
+ for(const snippet of ["ADD COLUMN IF NOT EXISTS superseded_at","CREATE UNIQUE INDEX IF NOT EXISTS member_interests_current_pair_idx",
+   "WHERE superseded_at IS NULL","AND i.superseded_at IS NULL","v_row.sender_profile_id=v_actor AND v_row.status='WITHDRAWN'",
+   "SET superseded_at=clock_timestamp()","INSERT INTO namma_devanga_matrimony.member_interests AS i(sender_profile_id,recipient_profile_id)",
+   "member_discovery_gender(v_actor)","FOR UPDATE","lock_social_actor","lock_social_candidate"])assert.ok(sql.includes(snippet),snippet);
+ assert.doesNotMatch(sql,/DELETE FROM|DROP TABLE|TRUNCATE/i);
+ assert.match(sql,/v_row.sender_profile_id=v_actor AND v_row.status='PENDING'/);
+});
+test("current attempt only is included in all relationship joins and both interest list queries",async()=>{
+ const check=async(fn)=>{
+   const queries=[];
+   const db={query:async q=>{queries.push(q);return {rows:q.includes("count(*)")?[{total:"0"}]:[]}}};
+   await fn(db);return queries;
+ };
+ const paging={page:1,pageSize:12};
+ for(const fn of [db=>repository.listMatches(db,viewer,"development",paging),
+    db=>repository.listFavorites(db,viewer,"development",paging),
+    db=>repository.relationships(db,viewer,"development",[candidate])]){
+   assert.match((await check(fn)).at(-1),/i.superseded_at IS NULL/);
+ }
+ for(const direction of ["sent","received"]){
+   const sql=await check(db=>repository.listInterests(db,viewer,"development",{...paging,direction,status:"WITHDRAWN"}));
+   for(const q of sql)assert.match(q,/i.superseded_at IS NULL/);
+ }
 });

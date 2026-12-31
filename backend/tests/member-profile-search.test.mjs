@@ -12,12 +12,73 @@ const fail = code => e=>e.code===code;
 const viewer={profile_id:"57",matrimony_id:"NDM00000057",revision:"1"};
 const actor={userId:"41",sessionId:"00000000-0000-4000-8000-000000000001",environment:"development"};
 const auth={...actor,role:"MEMBER"};
-const sql=readFileSync(new URL("../database/migrations/devanga/008_member_profiles_and_search.sql",import.meta.url),"utf8");
+const sql=readFileSync(new URL("../database/migrations/devanga/020_member_discovery_preferences.sql",import.meta.url),"utf8");
 
-test("15 conceptual search fields; defaults and blanks",()=>{
-  assert.equal(SEARCH_MASTERS.length+3,15);
+test("19 conceptual search fields; defaults and blanks",()=>{
+  assert.equal(SEARCH_MASTERS.length+5,19);
   assert.deepEqual(parseSearch({criteria:{gender:"",ageMin:null}}),{criteria:{},page:1,pageSize:20,save:true});
   assert.deepEqual(parseSearch({criteria:{ageMin:"22",ageMax:30},page:"2",pageSize:10,save:false}),{criteria:{ageMin:22,ageMax:30},page:2,pageSize:10,save:false});
+});
+test("Any values and legacy gender never restrict server-side discovery",()=>{
+  assert.deepEqual(parseCriteria({gender:2,ageMin:"Any",heightMin:"Any / not specified",rashi:"",educationIds:[],courses:[],occupationIds:[]}),{});
+  const built=repository.buildSearch(viewer,"development",{canonical:{gender:2}});
+  assert.deepEqual(built.args,["57","development"]);
+  assert.match(built.where,/member_discovery_gender\(\$1::bigint\)/);
+});
+test("physical status is resolved from DB masters and bound to the existing profile field",async()=>{
+  const value=await resolveCriteria({},parseCriteria({physicalStatus:7}),async(db,group,id,key)=>{
+    assert.equal(group,"physicalStatuses");assert.equal(id,7);assert.equal(key,"physicalStatus");
+    return {id:7,requires_other:false};
+  });
+  assert.deepEqual(value.canonical,{physicalStatus:7});
+  const {where,args}=repository.buildSearch(viewer,"development",value);
+  assert.match(where,/p\.physical_status_id=\$3/); assert.deepEqual(args,["57","development",7]);
+  await assert.rejects(resolveCriteria({},parseCriteria({physicalStatus:7}),async()=>{throw Error("Inactive option");}));
+  assert.throws(()=>parseCriteria({physicalStatusOther:"not supported"}));
+});
+test("Raashi resolves from existing active DB master; current city survives parsing and saved criteria",async()=>{
+  const raw=parseCriteria({rashi:5,currentCity:"  Bengaluru  "});
+  assert.deepEqual(raw,{rashi:5,currentCity:"Bengaluru"});
+  const resolved=await resolveCriteria({},raw,async(db,group,id,key)=>{
+    assert.equal(group,"rashis");assert.equal(id,5);assert.equal(key,"rashi");
+    return {id:5,requires_other:false};
+  });
+  assert.deepEqual(resolved.canonical,{currentCity:"Bengaluru",rashi:5});
+  const {where,args}=repository.buildSearch(viewer,"development",{...resolved,flexibleText:true});
+  assert.match(where,/p\.rashi_id=\$5/);
+  assert.match(where,/regexp_replace\(lower\(coalesce\(p\.current_city/);
+  assert.deepEqual(args,["57","development","Bengaluru","Bangalore",5]);
+  assert.throws(()=>parseCriteria({currentCity:"---_%"}));
+  assert.throws(()=>parseCriteria({currentCity:3}));
+  assert.throws(()=>parseCriteria({currentCity:"x".repeat(151)}));
+  assert.throws(()=>parseCriteria({rashiOther:"other"}));
+  await assert.rejects(resolveCriteria({},parseCriteria({rashi:5,rashiOther:"custom"}),async()=>({id:5,requires_other:false})));
+});
+test("browse search text uses literal partial matching, not strict equality or interpolated wildcard SQL",async()=>{
+  const toxic="x' OR 1=1 --";
+  const argsSeen=[];
+  const db={query:async(q,args)=>{argsSeen.push({q,args});return {rows:q.includes("count(*)")?[{total:"0"}]:[]};}};
+  await repository.browse(db,viewer,"development",{canonical:{currentCity:"bangalore",subCommunity:"Deva-nga",rashi:5,rashiOther:toxic,course:7,courseOther:"computer science"}},{page:1,pageSize:12});
+  const {q,args}=argsSeen[0];
+  assert.deepEqual(args,["57","development","Deva-nga","Bengaluru","Bangalore",5,toxic,7,"computer science"]);
+  for(const column of ["p.current_city","p.sub_community","p.rashi_other","e.course_other"])assert.ok(q.includes("strpos(regexp_replace(lower(coalesce("+column),column);
+  assert.ok(q.includes("p.rashi_id=$6")&&q.includes("e.course_id=$8"));
+  assert.ok(!q.includes(toxic));
+  assert.match(q,/NULLIF\(regexp_replace/);
+  assert.doesNotMatch(q,/ILIKE/);
+  assert.deepEqual(argsSeen[1].args,[...args,12,0]);
+});
+test("city aliases expand in either direction; unmatched cities retain partial user input",()=>{
+  for(const [query,expected] of [["mysore",["Mysuru","Mysore"]],["Mysuru",["Mysuru","Mysore"]],["belgaum",["Belagavi","Belgaum"]],["Ben",["Ben"]],["New Delhi",["New Delhi"]]]){
+    const {args}=repository.buildSearch(viewer,"development",{canonical:{currentCity:query},flexibleText:true});
+    assert.deepEqual(args,["57","development",...expected]);
+  }
+});
+test("automatic partner matching does not change its existing text policy",()=>{
+  const {where,args}=repository.buildSearch(viewer,"development",{canonical:{caste:3,casteOther:"example",subCommunity:"Nekar"}});
+  assert.match(where,/strpos\(lower\(p\.sub_community\),lower\(\$3::text\)\)>0/);
+  assert.match(where,/lower\(p\.caste_other\)=lower\(\$5::text\)/);
+  assert.deepEqual(args,["57","development","Nekar",3,"example"]);
 });
 test("reject invalid ranges, types, injected/unknown field keys and user overrides",()=>{
   for(const bad of [{ageMin:17},{ageMax:121},{ageMin:31,ageMax:30},{gender:{}},{gender:0},{casteOther:"x"},{nativeDistrict:1},{course:1},{userId:"41"},{approvalStatus:"PENDING"},{["__proto__"]:1}])

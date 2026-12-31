@@ -55,7 +55,7 @@ function page(q,extra=[],cursor=id){
 }
 export function parseSubscriptions(q){
  const result=page(q,["status","matrimonyId"]);
- return {...result,status:q.status===undefined?null:choice(q.status,["ACTIVE","EXPIRED","CANCELLED"]),
+ return {...result,status:q.status===undefined?null:choice(q.status,["ACTIVE","EXPIRED","CANCELLED","SCHEDULED"]),
   matrimonyId:q.matrimonyId===undefined?null:matrimonyId(q.matrimonyId)};
 }
 export function parseOrders(q){

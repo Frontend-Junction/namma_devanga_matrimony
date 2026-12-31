@@ -21,7 +21,7 @@ export async function queueNotification(client, { to, eventType, eventId }) {
   const { rows } = await client.query(
     `INSERT INTO namma_devanga_matrimony.email_notification_queue
        (recipient,event_type,event_id,interest_day)
-     VALUES ($1,$2,$3,CASE WHEN $2='INTEREST_RECEIVED'
+     VALUES ($1,$2::varchar,$3,CASE WHEN $2::varchar='INTEREST_RECEIVED'
        THEN (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date ELSE NULL END)
      ON CONFLICT DO NOTHING RETURNING notification_id`, [recipient,eventType,eventId]);
   return { queued: rows.length === 1, notificationId: rows[0]?.notification_id ?? null };

@@ -31,6 +31,7 @@ export function createOperationsService({pool,environment,adminMfaRequired,repo=
  }
  return {
   dashboard:a=>adminRead(a,db=>repo.dashboard(db,environment)),
+  refreshDashboard:a=>adminWrite(a,db=>repo.refreshDashboard(db,environment)),
   plans:a=>adminRead(a,db=>repo.plans(db)),
   updatePlan:(a,p)=>adminWrite(a,(db,who)=>repo.updatePlan(db,who,p)),
   subscriptions:(a,p)=>adminRead(a,db=>repo.subscriptions(db,p)),

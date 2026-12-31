@@ -25,6 +25,11 @@ function login(role){
 }
 router.post("/login",login("MEMBER"));
 router.post("/admin/login",login("ADMIN"));
+// Expose only the configured authentication requirement, never account data or secrets.
+router.get("/admin/login-policy",(req,res)=>{
+  assertTrustedMutation(req,authConfig);
+  return sendSuccess(res,{data:{requiresTotp:authConfig.adminMfaMode==="totp"}});
+});
 router.post("/forgot-password",async(req,res)=>{
   assertTrustedMutation(req,authConfig);
   if(!req.is("application/json"))throw new AppError("Use application/json.",400,"INVALID_RESET_INPUT");

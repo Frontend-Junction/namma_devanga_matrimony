@@ -4,7 +4,7 @@ export const OTP_POLICY = Object.freeze({
   digits: 6,
   ttlSeconds: 300,
   resendSeconds: 60,
-  maxAttempts: 5,
+  maxAttempts: 3,
   sessionHours: 2,
 });
 

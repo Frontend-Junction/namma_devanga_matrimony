@@ -13,9 +13,13 @@ async function insert(db, table, values, returning = "") {
   );
 }
 
-export async function insertBiodata(db, userId, resolved, photos, primaryPhotoIndex) {
+export async function insertBiodata(db, userId, resolved, photos, primaryPhotoIndex, contactSharingConsent = false) {
   const { rows: [profile] } = await insert(db, "member_profiles", {
     user_id: userId, ...resolved.fields.member_profiles,
+    ...(contactSharingConsent === true ? {
+      contact_sharing_enabled: true,
+      contact_sharing_updated_at: new Date(),
+    } : {}),
   }, "RETURNING profile_id, matrimony_id, approval_status, created_at");
   for (const table of tables.filter(t => t !== "member_profiles")) {
     await insert(db, table, { profile_id: profile.profile_id, ...resolved.fields[table] });

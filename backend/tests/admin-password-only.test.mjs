@@ -68,7 +68,7 @@ test("session repository stores MFA timestamp only after actual verification",as
  await createSession(db,{...input,mfaVerified:false});
  await createSession(db,{...input,mfaVerified:true});
  assert.equal(calls[0].args[5],false);assert.equal(calls[1].args[5],true);
- assert.match(calls[0].sql,/CASE WHEN \$6::boolean AND \$3='ADMIN'/);
+ assert.match(calls[0].sql,/CASE WHEN \$6::boolean AND \$3::varchar='ADMIN'/);
 });
 test("admin review passes server-selected policy to database, preserves audited notification transaction",async()=>{
  const calls=[],db={query:async(sql,args)=>{calls.push({sql,args});return {rows:[{review_id:"1",matrimony_id:"NDM00000001",approval_status:"APPROVED",recipient:"test@example.test"}]};},release(){}};

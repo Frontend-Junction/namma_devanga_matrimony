@@ -54,7 +54,7 @@ export function createSocialService({pool,environment,repo=defaultRepo,
      const row=await repo.sendInterest(db,actor,id);
      let queued=false;
      if(row.changed===true){
-       // One stable event per first send. The queue insert commits together
+       // One stable event per new attempt (including resend). The queue insert commits together
        // with the interest, not with a synchronous external provider call.
        queued=(await notifyReceived(db,row.notification_recipient,"interest:"+String(row.interest_id)+":received")).queued;
      }

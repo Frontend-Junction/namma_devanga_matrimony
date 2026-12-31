@@ -18,6 +18,8 @@ export function createOtpService({ pool, secret, nodeEnv, dailyEmailLimit, daily
     if (!allowed) throw new AppError("Too many verification requests. Please try again later.", 429, "RATE_LIMITED");
   };
 
+  const contactKey = (channel,destination) => hashRateLimitKey(secret,"otp-contact-attempts-"+channel,destination);
+  const lockMessage = channel => "Three incorrect codes. Use a different "+(channel==="email"?"email address":"mobile number")+" or try again in one hour.";
   const requireSession = async (db, token, lock = false) => {
     const session = await repo.findSession(db, hashSessionToken(token), lock);
     if (!session) throw invalidSession();
@@ -64,8 +66,10 @@ export function createOtpService({ pool, secret, nodeEnv, dailyEmailLimit, daily
           return { alreadyVerified: true, ...status };
         }
 
+        const attempts = await repo.getContactAttempts(client, contactKey(channel,destination));
+        if (attempts >= OTP_POLICY.maxAttempts) throw new AppError(lockMessage(channel),429,"OTP_LOCKED");
         const previous = await repo.findChallenge(client, session.session_id, channel);
-        if (previous && previous.elapsed_seconds < OTP_POLICY.resendSeconds) {
+        if (previous && previous.destination === destination && previous.elapsed_seconds < OTP_POLICY.resendSeconds) {
           throw new AppError("Please wait 60 seconds before requesting another code.", 429, "OTP_COOLDOWN");
         }
 
@@ -106,6 +110,7 @@ export function createOtpService({ pool, secret, nodeEnv, dailyEmailLimit, daily
         channel, challengeId: reservation.challengeId, deliveryMode,
         simulated: deliveryMode === "DEV", expiresAt: reservation.expiresAt,
         resendAfterSeconds: OTP_POLICY.resendSeconds,
+        maxAttempts: OTP_POLICY.maxAttempts,
       };
     },
 
@@ -118,6 +123,7 @@ export function createOtpService({ pool, secret, nodeEnv, dailyEmailLimit, daily
         const challenge = await repo.findChallenge(client, session.session_id, channel);
         const error = (message, status, code) => ({ error: new AppError(message, status, code) });
 
+        if (challenge?.status === "LOCKED") return error(lockMessage(channel),429,"OTP_LOCKED");
         if (!challenge || challenge.status !== "SENT") {
           return error("Request a new verification code first.", 400, "OTP_NOT_ACTIVE");
         }
@@ -133,17 +139,21 @@ export function createOtpService({ pool, secret, nodeEnv, dailyEmailLimit, daily
           return error("The contact details changed. Request a new code.", 400, "OTP_CONTACT_CHANGED");
         }
 
+        const key = contactKey(channel,challenge.destination);
+        const previousAttempts = await repo.getContactAttempts(client,key);
+        if(previousAttempts >= OTP_POLICY.maxAttempts) return error(lockMessage(channel),429,"OTP_LOCKED");
         const calculated = digestOtp(secret, {
           sessionId: session.session_id, challengeId: challenge.otp_id,
           channel, destination: challenge.destination, otp,
         });
 
         if (!equalDigest(challenge.otp_digest, calculated)) {
-          const attempts = challenge.attempt_count + 1;
+          const attempts = previousAttempts + 1;
+          await repo.setContactAttempts(client,key,attempts);
           const locked = attempts >= OTP_POLICY.maxAttempts;
           await repo.recordWrongAttempt(client, challenge.otp_id, attempts, locked);
           // Return an error object, so the increment commits instead of rolling back.
-          return error(locked ? "Too many incorrect codes. Request a new code." : "Incorrect verification code.",
+          return error(locked ? lockMessage(channel) : "Incorrect verification code. "+(OTP_POLICY.maxAttempts-attempts)+" attempt(s) remaining.",
             locked ? 429 : 400, locked ? "OTP_LOCKED" : "INVALID_OTP");
         }
 
@@ -152,6 +162,7 @@ export function createOtpService({ pool, secret, nodeEnv, dailyEmailLimit, daily
           return error("The verification code has expired.", 400, "OTP_EXPIRED");
         }
 
+        await repo.setContactAttempts(client,key,0);
         return {
           channel, verified: true, verificationMode: challenge.delivery_mode,
           realContactVerified: channel === "email" ? challenge.delivery_mode === "SMTP" : challenge.delivery_mode === "SMS",

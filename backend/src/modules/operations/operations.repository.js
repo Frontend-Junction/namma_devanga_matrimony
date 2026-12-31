@@ -26,8 +26,17 @@ export async function updatePlan(db,a,p){
 }
 export async function dashboard(db,environment){
  const mode=paymentEnvironment(environment);
- const {rows:[r]}=await db.query(`SELECT calculated_at,metrics FROM ${ns}.operations_dashboard_snapshots WHERE payment_environment=$1`,[mode]);
- return {paymentEnvironment:mode,calculatedAt:r?.calculated_at??null,metrics:r?.metrics??null};
+ // Live profile counts are transactionally maintained by migration 016.
+ // Membership/payment figures retain the separately dated operations snapshot.
+ const {rows:[r]}=await db.query(`SELECT s.calculated_at,s.metrics,
+  jsonb_build_object('total',p.total,'pending',p.pending,'approved',p.approved,'rejected',p.rejected) AS profiles
+  FROM ${ns}.admin_profile_totals p LEFT JOIN ${ns}.operations_dashboard_snapshots s ON s.payment_environment=$1`,[mode]);
+ return {paymentEnvironment:mode,calculatedAt:r?.calculated_at??null,
+  metrics:{...(r?.metrics??{}),profiles:r?.profiles??null}};
+}
+export async function refreshDashboard(db,environment){
+ const {rows:[r]}=await db.query(`SELECT ${ns}.refresh_operations_dashboard($1) AS refreshed`,[paymentEnvironment(environment)]);
+ return {refreshed:r?.refreshed===true};
 }
 const active="s.status='ACTIVE' AND s.starts_at<=CURRENT_TIMESTAMP AND (s.ends_at IS NULL OR s.ends_at>CURRENT_TIMESTAMP)";
 const subColumns=`s.subscription_id::text,s.plan_code_snapshot,s.plan_name_snapshot,s.status,
@@ -43,7 +52,15 @@ export async function subscriptions(db,{limit,before,status,matrimonyId}){
  const args=[],clauses=[];
  const add=(expr,val)=>{args.push(val);clauses.push(expr.replace("?", "$"+args.length));};
  if(before)add("s.subscription_id<?",before);
- if(status)add("s.status=?",status); // filter by persisted status; effective status returned separately
+ if(status){
+  const effective={
+   ACTIVE:active,
+   EXPIRED:"(s.status='EXPIRED' OR (s.status='ACTIVE' AND s.ends_at<=CURRENT_TIMESTAMP))",
+   CANCELLED:"s.status='CANCELLED'",
+   SCHEDULED:"s.status='ACTIVE' AND s.starts_at>CURRENT_TIMESTAMP AND (s.ends_at IS NULL OR s.ends_at>CURRENT_TIMESTAMP)"
+  };
+  clauses.push("("+effective[status]+")");
+ }
  if(matrimonyId)add("p.matrimony_id=?",matrimonyId);
  args.push(limit+1);
  const {rows}=await db.query(`SELECT ${subColumns},p.matrimony_id,

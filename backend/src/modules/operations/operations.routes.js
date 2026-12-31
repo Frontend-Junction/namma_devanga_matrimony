@@ -21,6 +21,13 @@ const adminRouter=Router();
 adminRouter.use(requireAuth,requireAdmin);
 adminRouter.use(async(req,res,next)=>{await limit(req,["GET","HEAD"].includes(req.method)?"admin-operations-read":"admin-operations-write",["GET","HEAD"].includes(req.method)?60:15);next();});
 adminRouter.get("/dashboard",async(req,res)=>{v.noQuery(req.query);return sendSuccess(res,{data:await service.dashboard(req.auth)});});
+adminRouter.post("/dashboard/refresh",async(req,res)=>{
+ mutation(req);
+ if(!req.body||typeof req.body!=="object"||Array.isArray(req.body)||Object.keys(req.body).length)
+  throw new AppError("Invalid dashboard refresh request.",400,"INVALID_OPERATIONS_INPUT");
+ await limit(req,"admin-dashboard-refresh",3);
+ return sendSuccess(res,{data:await service.refreshDashboard(req.auth)});
+});
 adminRouter.get("/plans",async(req,res)=>{v.noQuery(req.query);return sendSuccess(res,{data:{plans:await service.plans(req.auth)}});});
 adminRouter.put("/plans/:planCode",async(req,res)=>{mutation(req);return sendSuccess(res,{message:"Plan updated for future purchases.",data:await service.updatePlan(req.auth,v.parsePlan(req.params.planCode,req.body))});});
 adminRouter.get("/subscriptions",async(req,res)=>sendSuccess(res,{data:await service.subscriptions(req.auth,v.parseSubscriptions(req.query))}));

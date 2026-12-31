@@ -5,6 +5,12 @@ import { PROFILE_FIELDS } from "./biodata.fields.js";
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const MIN_PASSWORD_LENGTH = 8;
 export const blank = (v) => v == null || (typeof v === "string" && !v.trim());
+// The old optional number input could save its minimum (0.01) when
+// clicked while blank. An adult profile cannot have that weight.
+export const legacyMissingWeight = v => (typeof v === "number" || typeof v === "string") &&
+  /^\d{1,4}(\.\d{1,2})?$/.test(String(v).trim()) && Number(v) === 0.01;
+export const displayWeight = v => blank(v) || legacyMissingWeight(v) ||
+  !Number.isFinite(Number(v)) || Number(v) <= 0 ? null : Number(v);
 export const invalid = (field, message) => new AppError(
   field + ": " + message, 400, "BIODATA_VALIDATION_ERROR",
 );
@@ -43,7 +49,7 @@ export function validateBiodata(raw, photoCount, today = new Date()) {
   try { v = JSON.parse(raw); } catch { throw invalid("biodata", "Invalid JSON."); }
   if (!v || typeof v !== "object" || Array.isArray(v)) throw invalid("biodata", "Expected an object.");
 
-  const allowed = new Set(["email", "mobile", "password", "confirmPassword", "consent",
+  const allowed = new Set(["email", "mobile", "password", "confirmPassword", "consent", "contactSharingConsent",
     "primaryPhotoIndex", "languages", "languagesOther"]);
   for (const fields of Object.values(PROFILE_FIELDS)) {
     for (const f of fields) {
@@ -63,6 +69,9 @@ export function validateBiodata(raw, photoCount, today = new Date()) {
   }
   if (v.password !== v.confirmPassword) throw invalid("confirmPassword", "Passwords must match.");
   if (v.consent !== true) throw invalid("consent", "Accept the declaration and terms.");
+  if (Object.hasOwn(v, "contactSharingConsent") && typeof v.contactSharingConsent !== "boolean") {
+    throw invalid("contactSharingConsent", "Choose a valid contact-sharing consent option.");
+  }
   if (!Number.isInteger(photoCount) || photoCount < 1 || photoCount > 3) throw invalid("photos", "Upload one to three photos.");
   const primary = v.primaryPhotoIndex === undefined ? 0 : v.primaryPhotoIndex;
   if (!Number.isInteger(primary) || primary < 0 || primary >= photoCount) throw invalid("primaryPhotoIndex", "Select an uploaded photo.");
@@ -73,7 +82,10 @@ export function validateBiodata(raw, photoCount, today = new Date()) {
     fields[table] = {};
     for (const f of specs) {
       const val = v[f.key];
-      if (f.kind === "master") {
+      if (f.kind === "masterList") {
+        if(val != null && (!Array.isArray(val) || val.length > 30 || val.some(id => !Number.isSafeInteger(id) || id <= 0))) throw invalid(f.key,"Select up to 30 valid database options.");
+        if(!blank(v[f.key+"Other"])) textValue(v[f.key+"Other"],f.key+"Other",150);
+      } else if (f.kind === "master") {
         if (blank(val)) {
           if (f.required) throw invalid(f.key, "Select an option.");
         } else if (!(Number.isSafeInteger(val) && val > 0) &&
@@ -92,7 +104,7 @@ export function validateBiodata(raw, photoCount, today = new Date()) {
         else if (typeof val !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(val)) throw invalid(f.key, "Enter HH:mm or unknown.");
         else fields[table][f.column] = val;
       } else if (f.kind === "weight") {
-        if (blank(val)) fields[table][f.column] = null;
+        if (blank(val) || legacyMissingWeight(val)) fields[table][f.column] = null;
         else {
           if (!["string", "number"].includes(typeof val) ||
               !/^\d{1,4}(\.\d{1,2})?$/.test(String(val).trim()) || Number(val) <= 0 || Number(val) > 9999) {
@@ -103,5 +115,6 @@ export function validateBiodata(raw, photoCount, today = new Date()) {
       }
     }
   }
-  return { values: v, fields, email, mobile, password: v.password, primaryPhotoIndex: primary };
+  return { values: v, fields, email, mobile, password: v.password, primaryPhotoIndex: primary, today,
+    contactSharingConsent: v.contactSharingConsent === true };
 }

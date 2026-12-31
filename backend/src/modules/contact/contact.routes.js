@@ -1,19 +1,12 @@
 import { Router } from "express";
-import { z } from "zod";
 import pool from "../../config/database.js";
 import { authConfig } from "../../config/auth.config.js";
 import { AppError, sendSuccess } from "../../utils/apiResponse.js";
-import { normalizeEmail, normalizeMobile } from "../../utils/contact.js";
+import { parseContactEnquiry } from "./contact.validation.js";
 import { hashRateLimitKey } from "../../utils/otp.js";
 import { incrementLimit } from "../otp/otp.repository.js";
 import { assertTrustedMutation } from "../auth/auth.cookies.js";
 import { requireAuth, requireAdmin } from "../../middleware/auth.middleware.js";
-const input = z.object({
-  fullName:z.string().trim().min(2).max(100), email:z.string().max(254).transform(normalizeEmail).pipe(z.email().max(254)),
-  mobile:z.string().max(20).transform(normalizeMobile).pipe(z.string().regex(/^\+91[6-9][0-9]{9}$/)),
-  enquiryType:z.enum(["registration","biodata","profile","verification","login","technical","feedback","other"]),
-  message:z.string().trim().min(10).max(1000),consent:z.literal(true)
-}).strict();
 const publicContactRouter=Router(),adminContactRouter=Router();
 const validId = v => typeof v==="string"&&/^[1-9]\d{0,18}$/.test(v)&&BigInt(v)<=9223372036854775807n;
 async function limit(req,scope,subject,max,seconds){
@@ -25,8 +18,11 @@ async function guarded(sql,values){try{return await pool.query(sql,values);}catc
 publicContactRouter.post("/",async(req,res)=>{
   trusted(req);
   await limit(req,"contact-enquiry-ip",req.ip||req.socket.remoteAddress||"unknown",5,3600);
-  const v=input.parse(req.body);
-  await limit(req,"contact-enquiry-email",v.email,3,86400);
+  const v=parseContactEnquiry(req.body);
+  // IP limit applies regardless of provided contact details; a normalized
+  // required mobile provides a per-contact limit even when email is absent.
+  await limit(req,"contact-enquiry-mobile",v.mobile,3,86400);
+  if(v.email)await limit(req,"contact-enquiry-email",v.email,3,86400);
   const {rows}=await pool.query("SELECT namma_devanga_matrimony.submit_contact_enquiry($1,$2,$3,$4,$5)::text AS id",[v.fullName,v.email,v.mobile,v.enquiryType,v.message]);
   return sendSuccess(res,{status:201,message:"Enquiry received.",data:{enquiryId:rows[0].id}});
 });

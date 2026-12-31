@@ -52,8 +52,8 @@ test("stale plan update maps to 409 and rolls back",async()=>{const f=fakePool()
  await assert.rejects(()=>svc.updatePlan(auth,plan),e=>e.status===409&&e.code==="OPERATIONS_CONFLICT"&&!e.message.includes("raw"));assert.equal(f.calls.at(-1)[0],"ROLLBACK");});
 test("member service rechecks current own viewer before reading",async()=>{const f=fakePool(),svc=createOperationsService({pool:f.pool,environment:"test",adminMfaRequired:true,repo:{getViewer:async()=>null,memberLifecycle:async()=>{assert.fail("must not read");}}});
  await assert.rejects(()=>svc.member(member),e=>e.code==="INVALID_SESSION");assert.equal(f.calls.at(-1)[0],"ROLLBACK");});
-test("missing snapshot responds null and reads only snapshot, no request count scan",async()=>{let query;const data=await repo.dashboard({query:async(s,args)=>(query=s,assert.deepEqual(args,["test"]),{rows:[]})},"development");
- assert.deepEqual(data,{paymentEnvironment:"test",calculatedAt:null,metrics:null});assert.match(query,/operations_dashboard_snapshots/);assert.doesNotMatch(query,/count\(/i);});
+test("missing snapshot still returns live profile counts without scanning profiles",async()=>{let query;const profiles={total:3,pending:2,approved:1,rejected:0};const data=await repo.dashboard({query:async(s,args)=>(query=s,assert.deepEqual(args,["test"]),{rows:[{calculated_at:null,metrics:null,profiles}]})},"development");
+ assert.deepEqual(data,{paymentEnvironment:"test",calculatedAt:null,metrics:{profiles}});assert.match(query,/operations_dashboard_snapshots/);assert.match(query,/admin_profile_totals/);assert.doesNotMatch(query,/count\(/i);});
 test("production payment list restricted to live and selects no credentials",async()=>{let query,args;await repo.orders({query:async(s,a)=>(query=s,args=a,{rows:[]})},"production",{limit:25,before:null,status:"PAID",matrimonyId:null});
  assert.deepEqual(args,["live","PAID",26]);assert.match(query,/o.environment=\$1/);assert.doesNotMatch(query,/payment_session_id|customer_phone|merchant_fingerprint|OFFSET/);});
 test("member lifecycle contains only own subscription and closure; no staff assignment info",async()=>{

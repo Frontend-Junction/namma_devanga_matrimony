@@ -10,6 +10,7 @@ export function parsePhotoId(value){
   return value;
 }
 export function parseList(query){
+  if(Object.keys(query).some(k=>!["status","page","pageSize","matrimonyId"].includes(k)))throw invalid("Invalid list parameters.");
   const status=query.status??"PENDING";
   if(!["PENDING","APPROVED","REJECTED","ALL"].includes(status))throw invalid("Invalid approval status.");
   function integer(value,fallback,max){
@@ -17,7 +18,7 @@ export function parseList(query){
     if(typeof v!=="string"||!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v))||Number(v)<1||Number(v)>max)throw invalid("Invalid pagination.");
     return Number(v);
   }
-  return {status,page:integer(query.page,1,500),pageSize:integer(query.pageSize,20,50),
+  return {status,page:integer(query.page,1,100000),pageSize:integer(query.pageSize,20,50),
     matrimonyId:query.matrimonyId===undefined?null:parseMatrimonyId(query.matrimonyId)};
 }
 export function parseReview(body){

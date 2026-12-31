@@ -3,7 +3,8 @@ import { MASTER_GROUPS, MASTER_GROUP_KEYS } from "./masters.constants.js";
 function projection(config) {
   return `id, code, name, sort_order, requires_other,
     ${config.numeric ? "numeric_value" : "NULL::integer AS numeric_value"},
-    ${config.kind ? "kind::text AS kind" : "NULL::text AS kind"}`;
+    ${config.kind ? "kind::text AS kind" : "NULL::text AS kind"},
+    ${config.occupation ? "category, aliases" : config.qualification ? "category, NULL::text AS aliases" : "NULL::text AS category, NULL::text AS aliases"}`;
 }
 
 // One round trip for all independent dropdowns.
@@ -29,8 +30,8 @@ const districtsSql = `
 const coursesSql = `
   SELECT c.id, c.code, c.name, c.sort_order, c.requires_other
   FROM shared.qualifications q
-  LEFT JOIN shared.courses c
-    ON c.qualification_id = q.id AND c.is_active = true
+  LEFT JOIN shared.qualification_course_options link ON link.qualification_id = q.id
+  LEFT JOIN shared.courses c ON c.id = link.course_id AND c.is_active = true
   WHERE q.id = $1 AND q.is_active = true
   ORDER BY c.sort_order, c.id
 `;
