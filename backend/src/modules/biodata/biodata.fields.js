@@ -1,4 +1,4 @@
-// Server-owned schema mapping. Do not build SQL identifiers from request values.
+// Server-owned schema mapping.
 export const PROFILE_FIELDS = {
   "member_profiles": [
     {
@@ -59,7 +59,7 @@ export const PROFILE_FIELDS = {
       "key": "subCommunity",
       "kind": "text",
       "max": 150,
-      "required": true,
+      "required": false,
       "min": 1,
       "column": "sub_community"
     },
@@ -134,7 +134,7 @@ export const PROFILE_FIELDS = {
       "key": "rashi",
       "kind": "master",
       "group": "rashis",
-      "required": false,
+      "required": true,
       "other": true,
       "column": "rashi_id",
       "otherColumn": "rashi_other"
@@ -167,7 +167,7 @@ export const PROFILE_FIELDS = {
       "key": "eatingHabits",
       "kind": "master",
       "group": "eatingHabits",
-      "required": false,
+      "required": true,
       "other": false,
       "column": "eating_habits_id"
     },
@@ -175,7 +175,7 @@ export const PROFILE_FIELDS = {
       "key": "smokingHabits",
       "kind": "master",
       "group": "smokingHabits",
-      "required": false,
+      "required": true,
       "other": false,
       "column": "smoking_habits_id"
     },
@@ -183,7 +183,7 @@ export const PROFILE_FIELDS = {
       "key": "drinkingHabits",
       "kind": "master",
       "group": "drinkingHabits",
-      "required": false,
+      "required": true,
       "other": false,
       "column": "drinking_habits_id"
     },
@@ -217,10 +217,18 @@ export const PROFILE_FIELDS = {
     {
       "key": "aboutMe",
       "kind": "text",
-      "max": 1500,
+      "max": 2000,
       "required": true,
       "min": 50,
       "column": "about_me"
+    },
+    {
+      "key": "alternateContactNumber",
+      "kind": "text",
+      "column": "alternate_contact_number",
+      "required": false,
+      "max": 150,
+      "min": 1
     }
   ],
   "member_education": [
@@ -237,7 +245,7 @@ export const PROFILE_FIELDS = {
       "key": "course",
       "kind": "master",
       "group": "courses",
-      "required": false,
+      "required": true,
       "other": true,
       "parent": "education",
       "column": "course_id",
@@ -264,11 +272,14 @@ export const PROFILE_FIELDS = {
       "key": "employmentSector",
       "kind": "master",
       "group": "employmentSectors",
-      "required": false,
+      "required": true,
       "other": true,
       "column": "employment_sector_id",
       "otherColumn": "employment_sector_other"
     },
+    { "key": "educationDetail", "kind": "text", "max": 180, "required": false, "min": 1, "column": "education_detail" },
+    { "key": "occupationDetail", "kind": "text", "max": 150, "required": false, "min": 1, "column": "occupation_detail" },
+    { "key": "occupationId", "kind": "master", "group": "occupations", "required": false, "other": true, "column": "occupation_id", "otherColumn": "occupation_other" },
     {
       "key": "occupation",
       "kind": "text",
@@ -297,7 +308,7 @@ export const PROFILE_FIELDS = {
       "key": "annualIncome",
       "kind": "master",
       "group": "incomeRanges",
-      "required": false,
+      "required": true,
       "other": true,
       "column": "annual_income_id",
       "otherColumn": "annual_income_other"
@@ -309,6 +320,15 @@ export const PROFILE_FIELDS = {
       "required": false,
       "min": 1,
       "column": "citizenship"
+    },
+    {
+      "key": "citizenshipId",
+      "kind": "master",
+      "column": "citizenship_id",
+      "required": false,
+      "group": "citizenships",
+      "other": true,
+      "otherColumn": "citizenship_other"
     }
   ],
   "member_family": [
@@ -422,6 +442,22 @@ export const PROFILE_FIELDS = {
       "required": false,
       "min": 1,
       "column": "family_about"
+    },
+    {
+      "key": "fatherBedagu",
+      "kind": "text",
+      "column": "father_bedagu",
+      "required": false,
+      "max": 120,
+      "min": 1
+    },
+    {
+      "key": "motherBedagu",
+      "kind": "text",
+      "column": "mother_bedagu",
+      "required": false,
+      "max": 120,
+      "min": 1
     }
   ],
   "member_partner_preferences": [
@@ -573,6 +609,7 @@ export const PROFILE_FIELDS = {
       "column": "partner_native_district_id",
       "otherColumn": "partner_native_district_other"
     },
+    { "key": "partnerOccupations", "kind": "masterList", "group": "occupations", "required": false, "other": true, "column": "partner_occupation_ids", "otherColumn": "partner_occupations_other" },
     {
       "key": "partnerOccupation",
       "kind": "text",
@@ -604,6 +641,67 @@ export const PROFILE_FIELDS = {
       "required": false,
       "other": false,
       "column": "partner_drinking_habits_id"
+    },
+    {
+      "key": "partnerPhysicalStatus",
+      "kind": "master",
+      "column": "partner_physical_status_id",
+      "required": false,
+      "group": "physicalStatuses",
+      "other": false
+    },
+    {
+      "key": "partnerRashi",
+      "kind": "master",
+      "column": "partner_rashi_id",
+      "required": false,
+      "group": "rashis",
+      "other": true,
+      "otherColumn": "partner_rashi_other"
+    },
+    {
+      "key": "partnerNakshatra",
+      "kind": "master",
+      "column": "partner_nakshatra_id",
+      "required": false,
+      "group": "nakshatras",
+      "other": true,
+      "otherColumn": "partner_nakshatra_other"
+    },
+    {
+      "key": "partnerKujaDosham",
+      "kind": "master",
+      "column": "partner_kuja_dosham_id",
+      "required": false,
+      "group": "kujaDoshamOptions",
+      "other": false
+    },
+    {
+      "key": "partnerCitizenship",
+      "kind": "master",
+      "column": "partner_citizenship_id",
+      "required": false,
+      "group": "citizenships",
+      "other": true,
+      "otherColumn": "partner_citizenship_other"
+    },
+    {
+      "key": "partnerQualifications",
+      "kind": "masterList",
+      "column": "partner_qualification_ids",
+      "required": false,
+      "group": "qualifications",
+      "other": true,
+      "otherColumn": "partner_qualifications_other"
+    },
+    {
+      "key": "partnerCourses",
+      "kind": "masterList",
+      "column": "partner_course_ids",
+      "required": false,
+      "group": "courses",
+      "other": true,
+      "otherColumn": "partner_courses_other"
     }
   ]
 };

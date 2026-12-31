@@ -5,8 +5,10 @@ const ns="namma_devanga_matrimony";
 const groups={...MASTER_GROUPS,districts:{table:"shared.districts"},courses:{table:"shared.courses"}};
 
 export async function listProfiles(db,{status,page,pageSize,matrimonyId}){
-  const args=[status==="ALL"?null:status,matrimonyId];
-  const where="WHERE ($1::text IS NULL OR p.approval_status=$1) AND ($2::text IS NULL OR p.matrimony_id=$2)";
+  const args=[],conditions=[];
+  if(status!=="ALL"){args.push(status);conditions.push("p.approval_status=$"+args.length);}
+  if(matrimonyId){args.push(matrimonyId);conditions.push("p.matrimony_id=$"+args.length);}
+  const where=conditions.length?"WHERE "+conditions.join(" AND "):"";
   const {rows}=await db.query(`SELECT p.matrimony_id,p.full_name,p.approval_status,
     p.created_at,p.reviewed_at,p.current_city,p.date_of_birth::text AS date_of_birth,
     g.name AS gender,c.name AS caste,
@@ -14,9 +16,12 @@ export async function listProfiles(db,{status,page,pageSize,matrimonyId}){
     FROM ${ns}.member_profiles p JOIN ${ns}.users u ON u.user_id=p.user_id
     JOIN shared.genders g ON g.id=p.gender_id
     JOIN ${ns}.castes c ON c.id=p.caste_id
-    ${where} ORDER BY p.created_at DESC,p.profile_id DESC LIMIT $3 OFFSET $4`,
+    ${where} ORDER BY p.created_at DESC,p.profile_id DESC LIMIT $${args.length+1} OFFSET $${args.length+2}`,
     [...args,pageSize,(page-1)*pageSize]);
-  const total=await db.query(`SELECT count(*)::text AS total FROM ${ns}.member_profiles p ${where}`,args);
+  // A filtered ID is unique; all other totals come from the bounded counter view.
+  const total=matrimonyId
+    ? await db.query(`SELECT count(*)::text AS total FROM ${ns}.member_profiles p ${where}`,args)
+    : await db.query(`SELECT CASE $1::text WHEN 'PENDING' THEN pending WHEN 'APPROVED' THEN approved WHEN 'REJECTED' THEN rejected ELSE total END AS total FROM ${ns}.admin_profile_totals`,[status]);
   return {page,pageSize,total:Number(total.rows[0].total),profiles:rows.map(r=>({
     matrimonyId:r.matrimony_id,fullName:r.full_name,approvalStatus:r.approval_status,
     createdAt:r.created_at,reviewedAt:r.reviewed_at,currentCity:r.current_city,dateOfBirth:r.date_of_birth,
@@ -48,6 +53,7 @@ export async function getProfileDetail(db,matrimonyId){
       const value=source[table]?.[spec.column]??null;
       values[spec.key]=value;
       if(spec.kind==="master")add(spec.group,value);
+      if(spec.kind==="masterList"){values[spec.key]=value ?? []; for(const id of values[spec.key])add(spec.group,id);}
       if(spec.otherColumn)values[spec.key+"Other"]=source[table]?.[spec.otherColumn]??null;
     }
   }
@@ -80,6 +86,7 @@ export async function getProfileDetail(db,matrimonyId){
       labels[spec.key]=maps.get(spec.group)?.get(values[spec.key])??null;
     }
   }
+  for(const specs of Object.values(PROFILE_FIELDS)) for(const spec of specs.filter(s=>s.kind==="masterList")) labels[spec.key]=values[spec.key].map(id=>maps.get(spec.group)?.get(id)??null);
   labels.languages=values.languages.map(id=>maps.get("languages")?.get(id)??null);
   const photos=(await db.query(`SELECT photo_id::text,position,is_primary,mime_type,size_bytes,width,height
     FROM ${ns}.member_profile_photos WHERE profile_id=$1 ORDER BY position`,[row.profile_id])).rows;

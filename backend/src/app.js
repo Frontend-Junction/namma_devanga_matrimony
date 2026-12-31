@@ -4,6 +4,7 @@ import helmet from "helmet";
 
 import { env } from "./config/environment.js";
 import apiRoutes from "./routes/index.js";
+import paymentWebhookRoutes from "./modules/payments/payment.webhook.js";
 import {
   notFoundHandler,
   errorHandler,
@@ -35,6 +36,9 @@ app.use(
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   }),
 );
+
+// Cashfree must receive verified raw bytes BEFORE general JSON parsing.
+app.use("/api/v1/payments/webhooks/cashfree", paymentWebhookRoutes);
 
 // Profile photos will use a separate multipart upload handler later.
 app.use(express.json({ limit: "1mb" }));

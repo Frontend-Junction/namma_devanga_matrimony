@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { api } from "../../../../services/api";
 
 import { Send, AlertCircle, ChevronDown } from "lucide-react";
 
@@ -55,6 +56,7 @@ const ContactForm = () => {
 
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const getInputClass = (name) => {
     return `${inputClass} ${
@@ -101,7 +103,7 @@ const ContactForm = () => {
 
   // Handle form submission
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     const validationErrors = validateContactForm(formData);
@@ -117,12 +119,21 @@ const ContactForm = () => {
       return;
     }
 
-    // Backend integration will be added later.
-    // Do not display a false submission success message.
-
-    setStatus(
-      "Your details are valid. Online enquiry submission will be available once our contact service is connected.",
-    );
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await api("/contact", {
+        method: "POST",
+        public: true,
+        body: formData,
+      });
+      setStatus("Your enquiry was received. Reference: " + result.enquiryId);
+      setFormData(INITIAL_CONTACT_FORM);
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const getAccessibilityProps = (name) => ({
@@ -386,6 +397,7 @@ const ContactForm = () => {
 
         <button
           type="submit"
+          disabled={busy}
           className="
             flex w-full items-center
             justify-center gap-2

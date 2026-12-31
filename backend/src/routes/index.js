@@ -8,6 +8,12 @@ import biodataRoutes from "../modules/biodata/biodata.routes.js";
 import authRoutes from "../modules/auth/auth.routes.js";
 import adminRoutes from "../modules/admin/admin.routes.js";
 import adminCreationRoutes from "../modules/admin/adminCreation.routes.js";
+import memberRoutes from "../modules/members/member.routes.js";
+import paymentRoutes from "../modules/payments/payment.routes.js";
+
+import { adminRouter as operationsAdminRoutes, memberRouter as membershipLifecycleRoutes } from "../modules/operations/operations.routes.js";
+
+import {publicContactRouter,adminContactRouter} from "../modules/contact/contact.routes.js";
 
 const router = Router();
 
@@ -54,10 +60,16 @@ router.get("/health/database", async (req, res) => {
   }
 });
 
+router.use("/contact", publicContactRouter);
+router.use("/admin/enquiries",adminContactRouter);
 router.use("/masters", mastersRoutes);
 router.use("/otp", otpRoutes);
 router.use("/biodata", biodataRoutes);
 router.use("/auth", authRoutes);
+router.use("/members/membership/lifecycle", membershipLifecycleRoutes);
+router.use("/members", memberRoutes);
+router.use("/payments",paymentRoutes);
+router.use("/admin/operations", operationsAdminRoutes);
 router.use("/admin", adminCreationRoutes);
 router.use("/admin", adminRoutes);
 

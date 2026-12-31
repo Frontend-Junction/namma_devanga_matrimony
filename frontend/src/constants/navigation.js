@@ -6,6 +6,7 @@ export const ROUTES = {
   MATCHES: "/dashboard/matches",
   FAVORITES: "/dashboard/favorites",
   INTERESTS: "/dashboard/interests",
+  MEMBERSHIP: "/membership-plans",
   EDIT_BIODATA: "/dashboard/edit-biodata",
 };
 
@@ -30,4 +31,5 @@ export const MEMBER_NAVIGATION_LINKS = [
   { to: ROUTES.MATCHES, label: "Matches" },
   { to: ROUTES.FAVORITES, label: "Favorites" },
   { to: ROUTES.INTERESTS, label: "Interests" },
+  { to: ROUTES.MEMBERSHIP, label: "Membership Plans" },
 ];

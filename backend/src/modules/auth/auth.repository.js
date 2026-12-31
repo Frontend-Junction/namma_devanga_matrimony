@@ -28,7 +28,7 @@ export async function consumeAdminCounter(db,userId,counter) {
 export async function createSession(db,{sessionId,userId,role,environment,ttlSeconds,mfaVerified=false}) {
   const {rows}=await db.query(`INSERT INTO ${ns}.auth_sessions
     (session_id,user_id,role_at_login,environment,mfa_verified_at,expires_at)
-    VALUES ($1,$2,$3,$4,CASE WHEN $6::boolean AND $3='ADMIN' THEN clock_timestamp() ELSE NULL END,
+    VALUES ($1,$2,$3::varchar,$4,CASE WHEN $6::boolean AND $3::varchar='ADMIN' THEN clock_timestamp() ELSE NULL END,
       clock_timestamp()+$5::integer*interval '1 second')
     RETURNING session_id,expires_at`,[sessionId,userId,role,environment,ttlSeconds,mfaVerified]);
   return rows[0];

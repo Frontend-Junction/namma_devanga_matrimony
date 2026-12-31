@@ -16,13 +16,15 @@ export const MASTER_GROUPS = Object.freeze({
   weightUnits: { table: "shared.weight_units" },
   employmentStatuses: { table: "shared.employment_statuses" },
   employmentSectors: { table: "shared.employment_sectors" },
+  occupations: { table: "shared.occupations", occupation: true },
   incomeRanges: { table: "shared.income_ranges" },
   familyTypes: { table: "shared.family_types" },
   ageOptions: { table: "shared.age_options", numeric: true },
   heightOptions: { table: "shared.height_options", numeric: true },
   siblingCounts: { table: "shared.sibling_counts", numeric: true },
   marriedSiblingCounts: { table: "shared.married_sibling_counts", numeric: true },
-  qualifications: { table: "shared.qualifications" },
+  qualifications: { table: "shared.qualifications", qualification: true },
+  citizenships: { table: "shared.citizenships" },
   states: { table: "shared.states", kind: true },
 });
 

@@ -16,7 +16,7 @@ export async function registerBiodata({ pool, input, photos, token, nodeEnv }) {
       });
       const resolved = await resolveMasters(client, input);
       const account = await insertMemberAccount(client, { proof, passwordHash });
-      const profile = await insertBiodata(client, account.user_id, resolved, photos, input.primaryPhotoIndex);
+      const profile = await insertBiodata(client, account.user_id, resolved, photos, input.primaryPhotoIndex, input.contactSharingConsent);
       await consumeRegistrationProof(client, proof.sessionId);
       return {
         matrimonyId: profile.matrimony_id,

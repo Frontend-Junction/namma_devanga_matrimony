@@ -33,6 +33,7 @@ test("contact normalization matches the existing UI", () => {
 });
 
 function makeFixture() {
+  const attempts = new Map();
   const state = { session: null, challenge: null, transactions: [], delivered: null, failDelivery: false };
   const pool = {
     async connect() {
@@ -44,6 +45,8 @@ function makeFixture() {
   };
   const repo = {
     async incrementLimit() { return true; },
+    async getContactAttempts(db,key){return attempts.get(key)||0},
+    async setContactAttempts(db,key,count){attempts.set(key,count)},
     async insertSession(db, session_id, token_hash) {
       state.session = { session_id, token_hash, expires_at: new Date(Date.now() + 7200000) };
       return state.session;
@@ -107,21 +110,27 @@ test("test OTP is not returned in API payload and cannot be reused", async () =>
   await assert.rejects(service.verify(input), { code: "OTP_NOT_ACTIVE" });
 });
 
-test("cooldown and five failed attempts are enforced; wrong attempts commit", async () => {
+test("cooldown and three failed attempts are enforced; wrong attempts commit", async () => {
   const { state, service } = makeFixture();
   const { registrationToken: token } = await service.startSession("local");
   const request = { token, channel: "email", destination: "user@example.test", ip: "local" };
   await service.send(request);
   await assert.rejects(service.send(request), { code: "OTP_COOLDOWN" });
   const wrong = state.delivered.otp === "000000" ? "000001" : "000000";
-  for (let i = 1; i <= 5; i++) {
+  for (let i = 1; i <= 3; i++) {
     await assert.rejects(service.verify({ token, channel: "email", otp: wrong, ip: "local" }),
-      { code: i === 5 ? "OTP_LOCKED" : "INVALID_OTP" });
+      { code: i === 3 ? "OTP_LOCKED" : "INVALID_OTP" });
     assert.equal(state.challenge.attempt_count, i);
     assert.equal(state.transactions.at(-1), "COMMIT");
   }
   assert.equal(state.challenge.otp_digest, null);
   assert.equal(state.challenge.status, "LOCKED");
+  state.challenge.elapsed_seconds=61;
+  await assert.rejects(service.send(request),{code:"OTP_LOCKED"});
+  await service.send({...request,destination:"different@example.test"});
+  await assert.rejects(service.send(request),{code:"OTP_LOCKED"});
+  const second=await service.startSession("local");
+  await assert.rejects(service.send({...request,token:second.registrationToken}),{code:"OTP_LOCKED"});
 });
 
 test("provider failure cannot produce a usable code", async () => {
@@ -142,3 +151,14 @@ test("password uses salted scrypt and validates correctly", async () => {
   assert.equal(await verifyPassword("anything", "corrupt"), false);
 });
 
+
+test("resending does not reset incorrect attempts",async()=>{
+ const {state,service}=makeFixture();const {registrationToken:token}=await service.startSession("local");
+ const send={token,channel:"mobile",destination:"+919123456789",ip:"local"};
+ await service.send(send);
+ const wrong=()=>state.delivered.otp==="000000"?"000001":"000000";
+ await assert.rejects(service.verify({token,channel:"mobile",otp:wrong(),ip:"local"}),{code:"INVALID_OTP"});
+ state.challenge.elapsed_seconds=61;await service.send(send);
+ await assert.rejects(service.verify({token,channel:"mobile",otp:wrong(),ip:"local"}),{code:"INVALID_OTP"});
+ await assert.rejects(service.verify({token,channel:"mobile",otp:wrong(),ip:"local"}),{code:"OTP_LOCKED"});
+});

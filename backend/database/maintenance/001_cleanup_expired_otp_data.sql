@@ -13,4 +13,5 @@ DELETE FROM namma_devanga_matrimony.registration_sessions
 WHERE expires_at < CURRENT_TIMESTAMP - interval '24 hours';
 DELETE FROM namma_devanga_matrimony.otp_rate_limits
 WHERE window_start < CURRENT_TIMESTAMP - interval '48 hours';
+DELETE FROM namma_devanga_matrimony.otp_contact_attempts WHERE expires_at < CURRENT_TIMESTAMP;
 COMMIT;

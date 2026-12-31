@@ -11,6 +11,7 @@ export function toOption(row) {
     requiresOther: row.requires_other,
     ...(row.numeric_value != null ? { numericValue: row.numeric_value } : {}),
     ...(row.kind != null ? { kind: row.kind } : {}),
+    ...(row.category != null ? { category: row.category, aliases: row.aliases || "" } : {}),
   };
 }
 

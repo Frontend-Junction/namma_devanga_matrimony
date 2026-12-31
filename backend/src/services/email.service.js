@@ -3,6 +3,7 @@ import { env } from "../config/environment.js";
 import pool from "../config/database.js";
 import { AppError } from "../utils/apiResponse.js";
 import { withDeliveryQuota } from "./deliveryQuota.service.js";
+import { loadTemplate, renderEmail } from "../modules/notifications/emailTemplates.js";
 
 let transport;
 export function emailDeliveryMode() {
@@ -27,7 +28,7 @@ function getTransport() {
 }
 
 // Private service only. Do not expose a generic send email API.
-export async function sendEmail({ to, subject, text, category = "NOTIFICATION" }) {
+export async function sendEmail({ to, subject, text, html, category = "NOTIFICATION" }) {
   const mode = emailDeliveryMode();
   if (mode === "DEV") {
     console.info("[DEV EMAIL] Simulated notification:", subject);
@@ -36,7 +37,7 @@ export async function sendEmail({ to, subject, text, category = "NOTIFICATION" }
   return withDeliveryQuota(pool, env, "email", category, async () => {
     const info = await getTransport().sendMail({
       from: { name: env.EMAIL_FROM_NAME, address: env.EMAIL_MODE === "brevo" ? env.EMAIL_FROM_ADDRESS : env.GMAIL_USER },
-      to, subject, text,
+      to, subject, text, html,
     });
     if (info.accepted?.length !== 1 || info.rejected?.length) throw new Error("SMTP recipient not accepted.");
     return { mode };
@@ -44,13 +45,14 @@ export async function sendEmail({ to, subject, text, category = "NOTIFICATION" }
 }
 
 export async function sendEmailOtp({ destination, otp, challengeId }) {
-  if (emailDeliveryMode() === "DEV") {
+  const mode=emailDeliveryMode();
+  const rendered=renderEmail(await loadTemplate(pool,"EMAIL_OTP"),{otp},{
+    origin:env.FRONTEND_URL,production:env.NODE_ENV==="production",brand:env.EMAIL_FROM_NAME,
+  });
+  if (mode === "DEV") {
     console.info(`[LOCAL TEST ONLY] Email OTP (${challengeId}): ${otp}`);
+    console.info("[DEV EMAIL] Simulated notification:",rendered.subject);
     return;
   }
-  await sendEmail({
-    to: destination, subject: "Namma Devanga Matrimony — email verification",
-    text: `Your verification code is ${otp}. It expires in 5 minutes. Never share the code.`,
-    category: "SECURITY",
-  });
+  await sendEmail({to:destination,...rendered,category:"SECURITY"});
 }

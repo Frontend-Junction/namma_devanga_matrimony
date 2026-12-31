@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/api.test.mjs",
+    "test:ui": "node tests/browser-smoke.mjs"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.17.0",
@@ -29,6 +31,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
+    "playwright": "^1.66.1",
     "vite": "^8.4.5"
   }
 }

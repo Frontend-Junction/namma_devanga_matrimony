@@ -155,3 +155,18 @@ export async function consumeSession(db, sessionId) {
   );
   return result.rowCount === 1;
 }
+
+// Persistent across resends/new browser sessions; lock this row inside the transaction.
+export async function getContactAttempts(db, hash) {
+  const { rows } = await db.query(`INSERT INTO ${schema}.otp_contact_attempts AS a(subject_hash,attempt_count,expires_at)
+    VALUES ($1,0,clock_timestamp()+interval '1 hour')
+    ON CONFLICT(subject_hash) DO UPDATE SET
+      attempt_count=CASE WHEN a.expires_at<=clock_timestamp() THEN 0 ELSE a.attempt_count END,
+      expires_at=CASE WHEN a.expires_at<=clock_timestamp() THEN EXCLUDED.expires_at ELSE a.expires_at END
+    RETURNING attempt_count`, [hash]);
+  return rows[0].attempt_count;
+}
+export async function setContactAttempts(db, hash, attempts) {
+  await db.query(`UPDATE ${schema}.otp_contact_attempts SET attempt_count=$2,
+    expires_at=CASE WHEN $2=3 THEN clock_timestamp()+interval '1 hour' ELSE expires_at END WHERE subject_hash=$1`,[hash, attempts]);
+}

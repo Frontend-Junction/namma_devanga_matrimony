@@ -1,6 +1,6 @@
 import { MASTER_GROUPS } from "../masters/masters.constants.js";
 import { PROFILE_FIELDS } from "./biodata.fields.js";
-import { blank, invalid, textValue } from "./biodata.validation.js";
+import { blank, invalid, textValue, ageOn } from "./biodata.validation.js";
 
 const groups = {
   ...MASTER_GROUPS,
@@ -19,10 +19,12 @@ export async function findMaster(db, group, value, field, parentId) {
   if (meta.parentColumn && !parentId) throw invalid(field, "Select the parent option first.");
   const byId = typeof value === "number";
   const args = [byId ? value : value.trim()];
-  const parentWhere = meta.parentColumn ? " AND " + meta.parentColumn + " = $2" : "";
+  const parentWhere = group === "courses"
+    ? " AND EXISTS (SELECT 1 FROM shared.qualification_course_options link WHERE link.course_id=shared.courses.id AND link.qualification_id" + (Array.isArray(parentId) ? "=ANY($2::integer[])" : "=$2") + ")"
+    : meta.parentColumn ? " AND " + meta.parentColumn + " = $2" : "";
   if (meta.parentColumn) args.push(parentId);
   const { rows } = await db.query(
-    "SELECT id, code, requires_other" + (meta.numeric ? ", numeric_value" : "") +
+    "SELECT id, code, name, requires_other" + (meta.numeric ? ", numeric_value" : "") +
     " FROM " + meta.table + " WHERE is_active AND " + (byId ? "id" : "name") + " = $1" + parentWhere,
     args,
   );
@@ -46,14 +48,48 @@ export async function resolveMasters(db, input) {
       const row = await findMaster(db, f.group, value, f.key, selected[f.parent]?.id);
       selected[f.key] = row;
       fields[table][f.column] = row?.id ?? null;
-      const other = otherText(row, v[f.key + "Other"], f.key, Boolean(f.otherColumn));
+      const other = f.key === "partnerQualification" && row?.requires_other
+        ? textValue(v[f.key + "Other"], f.key + "Other", 150, false)
+        : otherText(row, v[f.key + "Other"], f.key, Boolean(f.otherColumn));
       if (f.otherColumn) fields[table][f.otherColumn] = other;
     }
   }
 
+  const minAge = selected.gender?.code === "MALE_GROOM" ? 21 : 18;
+  if (ageOn(v.dateOfBirth, input.today ?? new Date()) < minAge) throw invalid("dateOfBirth", "Minimum age is " + minAge + " years.");
+  const prefs = fields.member_partner_preferences;
+  const qualifications = [];
+  const courses = [];
+  for (const id of v.partnerQualifications ?? []) {
+    if (qualifications.some(q => q.id === id)) throw invalid("partnerQualifications", "Choose distinct options.");
+    qualifications.push(await findMaster(db, "qualifications", id, "partnerQualifications"));
+  }
+  for (const id of v.partnerCourses ?? []) {
+    if (courses.some(c => c.id === id)) throw invalid("partnerCourses", "Choose distinct options.");
+    const { rows } = await db.query("SELECT id, code, requires_other FROM shared.courses WHERE is_active AND id=$1 AND EXISTS (SELECT 1 FROM shared.qualification_course_options link WHERE link.course_id=shared.courses.id AND link.qualification_id=ANY($2::integer[]))", [id, qualifications.map(q=>q.id)]);
+    if (rows.length !== 1) throw invalid("partnerCourses", "Choose courses from the selected qualifications.");
+    courses.push(rows[0]);
+  }
+  prefs.partner_qualification_ids = qualifications.map(q=>q.id);
+  prefs.partner_course_ids = courses.map(c=>c.id);
+  prefs.partner_qualifications_other = qualifications.some(q=>q.requires_other)
+    ? textValue(v.partnerQualificationsOther, "partnerQualificationsOther", 150, false) : null;
+  prefs.partner_courses_other = otherText(courses.find(c=>c.requires_other), v.partnerCoursesOther, "partnerCourses");
+  const occupations = [];
+  for (const id of v.partnerOccupations ?? []) {
+    if (occupations.some(o=>o.id===id)) throw invalid("partnerOccupations", "Choose distinct options.");
+    occupations.push(await findMaster(db,"occupations",id,"partnerOccupations"));
+  }
+  prefs.partner_occupation_ids=occupations.map(o=>o.id);
+  prefs.partner_occupations_other=otherText(occupations.find(o=>o.requires_other),v.partnerOccupationsOther,"partnerOccupations");
+  // Legacy text is preserved for old clients, and newly chosen IDs replace it.
+  if (occupations.length) prefs.partner_occupation=null;
+  const job=selected.occupationId;
+  if(job) fields.member_education.occupation=job.requires_other
+    ?fields.member_education.occupation_other:job.name;
   const employment = selected.employmentStatus?.code;
   if (["EMPLOYED", "SELF_EMPLOYED_BUSINESS"].includes(employment) && !fields.member_education.occupation) {
-    throw invalid("occupation", "Enter your occupation.");
+    throw invalid("occupationId", "Select your occupation.");
   }
   for (const [min, max] of [
     ["partnerAgeMin", "partnerAgeMax"], ["partnerHeightMin", "partnerHeightMax"],

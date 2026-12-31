@@ -46,7 +46,9 @@ const environmentSchema = z.object({
   EMAIL_FROM_NAME: z.string().trim().min(1).max(100).default("Namma Devanga Matrimony"),
   EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).max(280).default(280),
   EMAIL_NOTIFICATION_DAILY_LIMIT: z.coerce.number().int().min(0).max(280).default(60),
-  EMAIL_NOTIFICATION_EVENTS: z.string().default("PROFILE_APPROVED,PROFILE_REJECTED,INTEREST_RECEIVED,INTEREST_ACCEPTED,PAYMENT_SUCCESS,PAYMENT_FAILED,PLAN_EXPIRING_7D,PLAN_EXPIRING_1D,PLAN_EXPIRED"),
+  EMAIL_NOTIFICATION_EVENTS: z.string().default("PROFILE_APPROVED,PROFILE_REJECTED,INTEREST_RECEIVED,INTEREST_ACCEPTED,PAYMENT_SUCCESS,PAYMENT_FAILED,REFUND_SUCCESS,PLAN_EXPIRING_7D,PLAN_EXPIRING_1D,PLAN_EXPIRED"),
+  EMAIL_INTEREST_DIGEST_HOUR_IST: z.coerce.number().int().min(0).max(23).default(9),
+  EMAIL_PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(30).default(15),
   EMAIL_WORKER_POLL_MS: z.coerce.number().int().min(1000).max(600000).default(30000),
   SMS_MODE: z.enum(["console", "getclickmedia", "disabled"]).default("console"),
   SMS_DAILY_LIMIT: z.coerce.number().int().min(1).max(10000).default(50),
@@ -74,11 +76,12 @@ const environmentSchema = z.object({
   });
 
   if (value.NODE_ENV === "production") {
+    if (!value.FRONTEND_URL.startsWith("https://")) invalid("FRONTEND_URL", "Production email links require HTTPS.");
     if (value.EMAIL_MODE === "console") invalid("EMAIL_MODE", "Console delivery is development-only.");
     if (value.SMS_MODE === "console") invalid("SMS_MODE", "Console delivery is development-only.");
   }
 
-  const allowedEvents = new Set(["PROFILE_APPROVED","PROFILE_REJECTED","INTEREST_RECEIVED","INTEREST_ACCEPTED","PAYMENT_SUCCESS","PAYMENT_FAILED","PLAN_EXPIRING_7D","PLAN_EXPIRING_1D","PLAN_EXPIRED"]);
+  const allowedEvents = new Set(["PROFILE_APPROVED","PROFILE_REJECTED","INTEREST_RECEIVED","INTEREST_ACCEPTED","PAYMENT_SUCCESS","PAYMENT_FAILED","REFUND_SUCCESS","PLAN_EXPIRING_7D","PLAN_EXPIRING_1D","PLAN_EXPIRED"]);
   if (value.EMAIL_NOTIFICATION_EVENTS.split(",").map(v => v.trim()).filter(Boolean).some(v => !allowedEvents.has(v))) {
     invalid("EMAIL_NOTIFICATION_EVENTS", "Unknown email notification event.");
   }
